@@ -7,6 +7,7 @@ from careertracker.domain.money import format_money
 from careertracker.domain.positions import POSITION_GROUPS
 from careertracker.domain.stats import format_rate, per_match
 from careertracker.domain.text import matches_text, plural
+from careertracker.services.trophies import summary, trophies_by_player
 
 TOP_N = 10
 DEFAULT_MIN_MATCHES = 10
@@ -195,7 +196,17 @@ def _growth(players, seasons):
     ]
 
 
-def player_rankings(players, seasons, min_matches, outfield, keepers) -> list[Ranking]:
+def _most_decorated(players, seasons, results):
+    by_id = {p["id"]: p for p in players}
+    won = trophies_by_player(seasons, results)
+    rows = [(by_id[pid], items) for pid, items in won.items() if pid in by_id]
+    rows = sorted(_by_name(rows), key=lambda r: -len(r[1]))[:TOP_N]
+    return [RankingRow(p, str(len(items)), summary(items)) for p, items in rows]
+
+
+def player_rankings(
+    players, seasons, min_matches, outfield, keepers, results=()
+) -> list[Ranking]:
     field_players = [p for p in players if p["position"] != "GK"]
     goalkeepers = [p for p in players if p["position"] == "GK"]
     rankings = []
@@ -257,6 +268,13 @@ def player_rankings(players, seasons, min_matches, outfield, keepers) -> list[Ra
             "Zmiana OVR",
             "Przebieg",
             _growth(players, seasons),
+        ),
+        Ranking(
+            "trophies",
+            "Najbardziej utytułowani",
+            "Trofea",
+            "Jakie",
+            _most_decorated(players, seasons, results),
         ),
     ]
     return rankings
@@ -416,12 +434,18 @@ def build_rankings(
     position: str = "",
     min_matches: int = DEFAULT_MIN_MATCHES,
     season_filter: SeasonFilter | None = None,
+    results: list[dict] = (),
 ) -> list[Ranking]:
+    """Rankingi; ``results`` (wyniki zespołu) służą do liczenia trofeów zawodników,
+    a sezony muszą wtedy mieć ``career_id`` i ``club_id``."""
     positions = positions_for(position)
     players, seasons = select(players, seasons, positions, season_filter)
     if not players or not seasons:
         return []
     outfield = positions is None or positions != {"GK"}
     keepers = positions is None or "GK" in positions
-    builder = season_rankings if mode == "seasons" else player_rankings
-    return builder(players, seasons, max(1, min_matches), outfield, keepers)
+    if mode == "seasons":
+        return season_rankings(players, seasons, max(1, min_matches), outfield, keepers)
+    return player_rankings(
+        players, seasons, max(1, min_matches), outfield, keepers, results
+    )

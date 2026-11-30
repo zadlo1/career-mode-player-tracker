@@ -408,3 +408,27 @@ def test_rankings_filter_by_league_in_season(client, setup):
 def test_potential_page(client, setup):
     page = client.get("/potential").text
     assert re.search(r"<strong>0</strong><span>zawodników", page)
+
+
+def test_player_trophy_cabinet(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, matches=0))
+    career = f"/careers/{setup['career']}"
+    client.post(
+        f"{career}/results",
+        data={
+            "season": "2026/27",
+            "competition_id": setup["ekstraklasa"],
+            "league_position": "1",
+        },
+    )
+    client.post(
+        f"{career}/results",
+        data={"season": "2027/28", "competition_id": setup["cup"], "stage": "winner"},
+    )
+    page = client.get(url).text
+    assert "Gablota trofeów" in page
+    assert "🏆 × 1" in page and "Ekstraklasa" in page
+    assert "Puchar Polski</a></strong>" not in page  # 2027/28 nie był w kadrze
+    ranking = client.get("/rankings").text
+    assert "Najbardziej utytułowani" in ranking and "1× Ekstraklasa" in ranking

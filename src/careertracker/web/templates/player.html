@@ -30,6 +30,18 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
   <div class="player-actions">{% include "partials/favorite.html" %}</div>
 </section>
 
+{% if cabinet %}
+<section class="card">
+  <h2>Gablota trofeów <span class="muted small">({{ trophies | length }})</span></h2>
+  <div class="trophies">
+    {% for t in cabinet %}
+    <div class="trophy"><span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong><a class="plain" href="/competitions/{{ t.competition_id }}">{{ t.name }}</a></strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
+    {% endfor %}
+  </div>
+  <p class="hint">Trofea zespołu z sezonów, w których zawodnik był w kadrze.</p>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Sezony</h2>
   {% if not seasons %}
@@ -46,7 +58,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
     <tbody>
     {% for s in seasons %}
       <tr{% if edit_season and s.id == edit_season.id %} class="selected"{% endif %}>
-        <td class="name">{{ s.season }}</td>
+        <td class="name">{{ s.season }}{% for t in s.trophies %}<div class="sub" title="{{ t.competition_name }}">🏆 {{ t.competition_name }}</div>{% endfor %}</td>
         <td>{% if s.club %}{{ club(s.club.id, s.club.name, logo_url) }}{% if s.league %}<div class="sub">{{ s.league.name }}</div>{% endif %}{% else %}<span class="muted">-</span>{% endif %}</td>
         <td class="num">{{ pos(s.position) }}</td>
         <td class="num">{{ s.age if s.age is not none else "-" }}</td>

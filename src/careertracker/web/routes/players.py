@@ -21,6 +21,7 @@ from careertracker.services.potential import (
     model_summary,
     player_potentials,
 )
+from careertracker.services.trophies import cabinet, trophies_by_player
 from careertracker.web.charts import ovr_chart, value_chart
 from careertracker.web.deps import Conn, Logos, Photos, form_data
 from careertracker.web.templating import redirect, render, templates
@@ -184,9 +185,15 @@ def _player_context(
             (s["ovr"] for s in seasons if s["ovr"] is not None), default=None
         ),
     }
+    results = cat.list_results(conn, "t.career_id = ?", (player["career_id"],))
+    trophies = trophies_by_player(seasons, results).get(player["id"], [])
+    for s in seasons:
+        s["trophies"] = [t for t in trophies if t["season"] == s["season"]]
     return {
         "player": player,
         "seasons": seasons,
+        "trophies": trophies,
+        "cabinet": cabinet(trophies),
         "totals": totals,
         "is_goalkeeper": player["position"] == "GK",
         "goals_label": svc.goals_label(player["position"]),

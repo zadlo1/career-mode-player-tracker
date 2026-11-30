@@ -45,7 +45,13 @@ def _context(request: Request, conn: sqlite3.Connection, logos_: ClubLogos) -> d
         for s in repo.all_seasons(conn)
     ]
     rankings = svc.build_rankings(
-        players, seasons, mode, position, min_matches, season_filter
+        players,
+        seasons,
+        mode,
+        position,
+        min_matches,
+        season_filter,
+        results=cat.list_results(conn),
     )
     selected = q.get("ranking", "")
     keys = [r.key for r in rankings]

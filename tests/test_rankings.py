@@ -13,6 +13,7 @@ def player(pid, name, position):
 def season(pid, label, matches=0, goals=0, assists=0, ovr=None, value=None, **extra):
     return {
         "player_id": pid,
+        "career_id": 1,
         "season": label,
         "club_id": extra.get("club", 1),
         "position": extra.get("position"),
@@ -116,3 +117,26 @@ def test_club_and_league_filters_work_per_season():
     rankings = by_key(svc.build_rankings(PLAYERS, SEASONS, season_filter=in_top))
     # tylko sezon 2026/27 (klub 1 w lidze 10); 2027/28 klub 1 grał już w lidze 20
     assert values(rankings["scorers"]) == [("Napastnik", "20"), ("Obrońca", "2")]
+
+
+def test_most_decorated_ranking():
+    results = [
+        {
+            "career_id": 1,
+            "season": "2026/27",
+            "club_id": 1,
+            "competition_id": 5,
+            "competition_name": "Ekstraklasa",
+            "competition_type": "league",
+            "league_position": 1,
+            "stage": None,
+        }
+    ]
+    rankings = by_key(svc.build_rankings(PLAYERS, SEASONS, results=results))
+    assert values(rankings["trophies"]) == [
+        ("Bramkarz", "1"),
+        ("Napastnik", "1"),
+        ("Obrońca", "1"),
+    ]
+    assert rankings["trophies"].rows[0].detail_text == "1× Ekstraklasa"
+    assert by_key(svc.build_rankings(PLAYERS, SEASONS))["trophies"].rows == []
