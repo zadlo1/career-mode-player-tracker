@@ -16,12 +16,12 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
 {%- endmacro %}
 
 {% block content %}
-<p><a href="/" class="back">← Zawodnicy</a></p>
+<p><a href="/players" class="back">← Zawodnicy</a></p>
 
 <section class="card player-head">
   {% if photo_url %}<img class="photo" src="{{ photo_url }}" alt="">{% else %}<div class="photo photo-empty">brak zdjęcia</div>{% endif %}
   <div class="player-info">
-    <h1>{{ player.shown_name }} {{ pos(player.position) }}{% if player.is_generated %}<span class="tag">wygenerowany</span>{% endif %}</h1>
+    <h1>{{ player.shown_name }} {{ pos(player.position) }}{% if player.is_academy %}<span class="tag tag-academy">wychowanek</span>{% endif %}{% if player.is_generated %}<span class="tag">wygenerowany</span>{% endif %}</h1>
     {% if player.name != player.shown_name %}<div class="sub">{{ player.name }}</div>{% endif %}
     <div class="sub">{{ nationality(player) }}</div>
     <div class="club-line">{% if player.origin_club %}<span class="muted small">przyszedł z</span> {{ club(player.origin_club_id, player.origin_club, logo_url, big=True) }}{% else %}<span class="muted">Wychowanek / brak klubu pochodzenia</span>{% endif %}</div>
@@ -226,7 +226,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
     "id": player.id, "name": player.name, "display_name": player.display_name,
     "position": player.start_position, "career_id": player.career_id,
     "nationality_id": player.nationality_id, "origin_club_id": player.origin_club_id,
-    "is_generated": player.is_generated, "squad_status": player.squad_status or "",
+    "is_generated": player.is_generated, "is_academy": player.is_academy, "squad_status": player.squad_status or "",
     "left_to_club_id": player.left_to_club_id, "left_season": player.left_season,
   } %}
   <form method="post" action="/players/{{ player.id }}" class="form">

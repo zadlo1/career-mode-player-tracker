@@ -204,6 +204,29 @@ def _most_decorated(players, seasons, results):
     return [RankingRow(p, str(len(items)), summary(items)) for p, items in rows]
 
 
+def _academy(players, seasons):
+    """Wychowankowie według najwyższego osiągniętego OVR."""
+    by_id = {p["id"]: p for p in players if p.get("is_academy")}
+    best, games = {}, {}
+    for s in seasons:
+        pid = s["player_id"]
+        if pid not in by_id:
+            continue
+        games[pid] = games.get(pid, 0) + (s["matches"] or 0)
+        if s["ovr"] is not None and (pid not in best or s["ovr"] > best[pid]["ovr"]):
+            best[pid] = s
+    rows = _by_name([(by_id[pid], s) for pid, s in best.items()])
+    rows = sorted(rows, key=lambda r: -r[1]["ovr"])[:TOP_N]
+    result = []
+    for p, s in rows:
+        parts = [f"sezon {s['season']}"]
+        if s["age"] is not None:
+            parts.append(f"wiek {s['age']}")
+        parts.append(matches_text(games[p["id"]]))
+        result.append(RankingRow(p, str(s["ovr"]), ", ".join(parts)))
+    return result
+
+
 def player_rankings(
     players, seasons, min_matches, outfield, keepers, results=()
 ) -> list[Ranking]:
@@ -268,6 +291,13 @@ def player_rankings(
             "Zmiana OVR",
             "Przebieg",
             _growth(players, seasons),
+        ),
+        Ranking(
+            "academy",
+            "Najlepsi wychowankowie",
+            "Max OVR",
+            "Kiedy",
+            _academy(players, seasons),
         ),
         Ranking(
             "trophies",

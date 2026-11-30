@@ -28,6 +28,7 @@
 {% if p.is_favorite %}<span class="star" title="Ulubiony">★</span>{% endif %}
 {%- if link %}<a class="player-link" href="/players/{{ p.id }}"{% if p.name != p.shown_name %} title="{{ p.name }}"{% endif %}>{{ p.shown_name }}</a>{% else %}{{ p.shown_name }}{% endif %}
 {{- pos(p.position) }}
+{%- if p.is_academy %}<span class="tag tag-academy" title="Wychowanek akademii">wychowanek</span>{% endif %}
 {%- if p.is_generated %}<span class="tag" title="Zawodnik wygenerowany przez grę (nie istnieje naprawdę)">wygenerowany</span>{% endif %}
 {%- if p.squad_status == "retired" %}<span class="tag tag-fill">emerytura</span>{% elif p.squad_status == "left" %}<span class="tag tag-fill">odszedł</span>{% endif %}
 {%- endmacro %}
@@ -87,7 +88,8 @@
   <label>Narodowość{{ country_select("nationality_id", countries, f.nationality_id, "Wybierz kraj") }}</label>
   <label>Klub, z którego przyszedł (opcjonalnie){{ club_select("origin_club_id", clubs, f.origin_club_id, "Brak / wychowanek") }}</label>
 </div>
-<label class="check"><input type="checkbox" name="is_generated" value="1"{% if f.is_generated %} checked{% endif %}> Zawodnik wygenerowany przez grę (nie istnieje naprawdę, np. junior z akademii)</label>
+<label class="check"><input type="checkbox" name="is_academy" value="1"{% if f.is_academy %} checked{% endif %}> Wychowanek (z akademii prowadzonego klubu)</label>
+<label class="check"><input type="checkbox" name="is_generated" value="1"{% if f.is_generated %} checked{% endif %}> Zawodnik wygenerowany przez grę (nie istnieje naprawdę)</label>
 {{ missing("klubu", "/clubs#add-club") }}
 {% endmacro %}
 

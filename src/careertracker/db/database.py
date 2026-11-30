@@ -167,7 +167,12 @@ def _migration_2(conn: sqlite3.Connection) -> None:
     )
 
 
-MIGRATIONS = [_migration_1, _migration_2]
+def _migration_3(conn: sqlite3.Connection) -> None:
+    """Wychowanek: zawodnik z akademii prowadzonego klubu."""
+    conn.execute("ALTER TABLE players ADD COLUMN is_academy INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS = [_migration_1, _migration_2, _migration_3]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

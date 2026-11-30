@@ -13,6 +13,7 @@ def player(pid, name, **extra):
         "origin_club_id": None,
         "is_favorite": 0,
         "is_generated": 0,
+        "is_academy": 0,
         "squad_status": None,
         "max_ovr": 70,
     }
@@ -24,7 +25,7 @@ PLAYERS = [
     player(2, "Adam Nowak", career_id=2, is_favorite=1, max_ovr=None),
     player(3, "Piotr Zieliński", nationality_id=2, is_generated=1, max_ovr=75),
     player(4, "Marek Wiśniewski", squad_status="left", max_ovr=75, origin_club_id=9),
-    player(5, "Ola Lis", squad_status="retired", max_ovr=60),
+    player(5, "Ola Lis", squad_status="retired", max_ovr=60, is_academy=1),
 ]
 
 
@@ -43,6 +44,7 @@ def ids(players):
         (svc.PlayerFilters(origin_club_id=9), [4]),
         (svc.PlayerFilters(favorites=True), [2]),
         (svc.PlayerFilters(type="generated"), [3]),
+        (svc.PlayerFilters(type="academy"), [5]),
         (svc.PlayerFilters(type="real"), [1, 4, 5, 2]),
         (svc.PlayerFilters(status="active"), [1, 3, 2]),
         (svc.PlayerFilters(status="left"), [4]),

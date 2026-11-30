@@ -69,6 +69,8 @@ def filter_players(players: list[dict], f: PlayerFilters) -> list[dict]:
             continue
         if f.type == "generated" and not p["is_generated"]:
             continue
+        if f.type == "academy" and not p["is_academy"]:
+            continue
         if f.status == "active" and p["squad_status"]:
             continue
         if f.status in ("left", "retired") and p["squad_status"] != f.status:
@@ -198,6 +200,7 @@ def parse_player_form(
             nationality_id=nationality,
             origin_club_id=origin,
             is_generated=bool(form.get("is_generated")),
+            is_academy=bool(form.get("is_academy")),
         ),
         [],
     )

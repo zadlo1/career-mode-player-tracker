@@ -140,3 +140,12 @@ def test_most_decorated_ranking():
     ]
     assert rankings["trophies"].rows[0].detail_text == "1× Ekstraklasa"
     assert by_key(svc.build_rankings(PLAYERS, SEASONS))["trophies"].rows == []
+
+
+def test_academy_ranking():
+    players = [dict(p, is_academy=p["id"] != 3) for p in PLAYERS]
+    rankings = by_key(svc.build_rankings(players, SEASONS))
+    assert values(rankings["academy"]) == [("Napastnik", "76"), ("Obrońca", "69")]
+    assert (
+        rankings["academy"].rows[0].detail_text == "sezon 2027/28, wiek 21, 40 meczów"
+    )
