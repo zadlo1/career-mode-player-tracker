@@ -17,6 +17,10 @@ class Settings:
         return self.data_dir / "careertracker.db"
 
     @property
+    def backups_dir(self) -> Path:
+        return self.data_dir / "backups"
+
+    @property
     def club_logos_dir(self) -> Path:
         return self.data_dir / "images" / "clubs"
 

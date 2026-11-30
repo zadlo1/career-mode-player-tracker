@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "macros.html" import errors as show_errors %}
+{% set active = "backup" %}
+{% block title %}Kopia zapasowa · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Kopia zapasowa</h1>
+<p class="muted">Wszystkie dane są w katalogu <code>{{ data_dir }}</code>. Przy każdym uruchomieniu aplikacja robi automatyczną kopię (najwyżej raz dziennie, zostaje ostatnich {{ keep }}).</p>
+
+<section class="card">
+  <h2>Pobierz</h2>
+  <div class="inline-form">
+    <a class="btn" href="/backup/full.zip">Pełna kopia (.zip)</a>
+    <a class="btn btn-ghost" href="/backup/csv.zip">Tabele w CSV (.zip)</a>
+    <form method="post" action="/backup/now"><button class="btn btn-ghost" type="submit">Zapisz kopię w katalogu danych</button></form>
+  </div>
+  <p class="hint">Pełna kopia zawiera bazę i grafiki (loga, zdjęcia) i da się ją przywrócić. CSV służy do przeglądania w Excelu i nie da się go przywrócić.</p>
+</section>
+
+<section class="card">
+  <h2>Zapisane kopie</h2>
+  {% if backups %}
+  <div class="table-wrap"><table class="table compact-wide">
+    <thead><tr><th>Plik</th><th>Kiedy</th><th class="num">Rozmiar</th></tr></thead>
+    <tbody>
+    {% for b in backups %}
+    <tr>
+      <td><a class="plain" href="/backup/files/{{ b.name }}">{{ b.name }}</a></td>
+      <td>{{ b.time.strftime("%d.%m.%Y %H:%M") }}</td>
+      <td class="num">{{ "%.1f" | format(b.size / 1024) | replace(".", ",") }} KB</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="muted">Brak zapisanych kopii. Pierwsza automatyczna kopia powstanie przy uruchomieniu, gdy w bazie będą dane.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Przywróć</h2>
+  {{ show_errors(errors) }}
+  <form method="post" action="/backup/restore" enctype="multipart/form-data" class="form">
+    <label>Plik kopii (.zip z pełnej kopii albo sam plik .db)<input type="file" name="file" accept=".zip,.db" required></label>
+    <label class="check"><input type="checkbox" name="confirm" value="1"> Rozumiem, że obecne dane zostaną zastąpione (przedtem zapisze się ich kopia)</label>
+    <button class="btn btn-danger" type="submit">Przywróć dane</button>
+  </form>
+</section>
+{% endblock %}

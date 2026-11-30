@@ -44,6 +44,12 @@ uruchomienia. Inny katalog można wskazać zmienną `CAREERTRACKER_DATA_DIR`.
 Baza (`careertracker.db`) ma inny schemat niż w wersji Streamlit i startuje pusta.
 Stary plik `career.db` nie jest używany ani zmieniany.
 
+### Kopia zapasowa
+Przy każdym uruchomieniu (najwyżej raz dziennie) aplikacja zapisuje pełną kopię
+(baza i grafiki) w `data/backups/` i trzyma ostatnich 10. Na stronie „Kopia” można
+pobrać pełną kopię albo tabele w CSV i przywrócić dane z pliku `.zip` lub `.db`
+(przed przywróceniem zapisuje się kopia obecnego stanu).
+
 ## Szacowanie potencjału
 POT (szac.) łączy dwa źródła:
 1. **wzór z gry**: różnica POT - OVR z wieku, OVR i wartości, dopasowana do ok. 14 tys.

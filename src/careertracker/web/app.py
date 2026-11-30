@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 
 from fastapi import FastAPI, Request
@@ -8,8 +8,10 @@ from fastapi.staticfiles import StaticFiles
 from careertracker import __version__
 from careertracker.config import Settings, load_settings
 from careertracker.db.database import Database
+from careertracker.services.backup import automatic_backup
 from careertracker.services.images import ClubLogos, PlayerPhotos
 from careertracker.web.routes import (
+    backup,
     careers,
     catalog,
     media,
@@ -27,6 +29,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.db.migrate()
+        # brak miejsca na kopię nie może blokować startu aplikacji
+        with suppress(OSError):
+            automatic_backup(app.state.db, settings)
         yield
 
     app = FastAPI(title="Career Mode Tracker", version=__version__, lifespan=lifespan)
@@ -36,7 +41,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.photos = PlayerPhotos(settings.player_photos_dir)
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-    for module in (players, rankings, season_update, careers, catalog, model, media):
+    for module in (
+        players,
+        rankings,
+        season_update,
+        careers,
+        catalog,
+        model,
+        backup,
+        media,
+    ):
         app.include_router(module.router)
 
     @app.get("/status", response_class=HTMLResponse)
