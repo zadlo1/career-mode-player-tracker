@@ -6,31 +6,31 @@
 {% else %}
 <p class="muted small">Zawodników w widoku: {{ players | length }} z {{ total }}</p>
 <div class="table-wrap">
-<table class="table">
+<table class="table sortable">
   <thead>
     <tr>
-      <th>Zawodnik</th>
-      <th class="num" title="Wiek, w którym zawodnik miał najwyższy OVR">Wiek peaku</th>
-      <th class="num">Max OVR</th>
-      <th>Max wartość</th>
-      <th>Skąd przyszedł</th>
-      <th class="num">Mecze</th>
-      <th class="num">G / CS</th>
-      <th class="num">Asysty</th>
+      <th data-sort="text">Zawodnik</th>
+      <th class="num" data-sort="num" title="Wiek, w którym zawodnik miał najwyższy OVR">Wiek peaku</th>
+      <th class="num" data-sort="num">Max OVR</th>
+      <th data-sort="num">Max wartość</th>
+      <th data-sort="text">Skąd przyszedł</th>
+      <th class="num" data-sort="num">Mecze</th>
+      <th class="num" data-sort="num">G / CS</th>
+      <th class="num" data-sort="num">Asysty</th>
     </tr>
   </thead>
   <tbody>
   {% for p in players %}
     {% set st = status_text(p) %}
     <tr>
-      <td>
+      <td data-value="{{ p.shown_name }}">
         <div class="name">{{ player_name(p) }}</div>
         <div class="sub">{{ nationality(p) }}{% if p.nationality_id and st %} · {% endif %}{{ st }}</div>
       </td>
       <td class="num">{{ p.peak_age if p.peak_age is not none else "-" }}</td>
-      <td class="num">{{ ovr(p.max_ovr) }}</td>
-      <td>{{ p.max_value | money }}</td>
-      <td><div class="name">{{ club(p.origin_club_id, p.origin_club, logo_url) }}</div><div class="sub">FC {{ p.game }} · {{ p.manager_name }}</div></td>
+      <td class="num" data-value="{{ p.max_ovr if p.max_ovr is not none else '' }}">{{ ovr(p.max_ovr) }}</td>
+      <td data-value="{{ p.max_value if p.max_value is not none else '' }}">{{ p.max_value | money }}</td>
+      <td data-value="{{ p.origin_club or '' }}"><div class="name">{{ club(p.origin_club_id, p.origin_club, logo_url) }}</div><div class="sub">FC {{ p.game }} · {{ p.manager_name }}</div></td>
       <td class="num">{{ p.matches }}</td>
       <td class="num">{{ p.goals }}</td>
       <td class="num">{{ p.assists }}</td>

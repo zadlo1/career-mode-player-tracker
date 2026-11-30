@@ -49,10 +49,10 @@
 </div>
 
 <section class="card">
-  <div class="table-wrap"><table class="table">
+  <div class="table-wrap"><table class="table sortable">
     <thead><tr>
-      <th>Zawodnik</th><th class="num">Poz.</th><th class="num">Wiek</th><th class="num">OVR</th><th class="num">POT</th>
-      <th>Wartość</th><th class="num">Mecze</th><th class="num">G / CS</th><th class="num">Asysty</th>
+      <th data-sort="text">Zawodnik</th><th class="num" data-sort="num">Poz.</th><th class="num" data-sort="num">Wiek</th><th class="num" data-sort="num">OVR</th><th class="num" data-sort="num">POT</th>
+      <th data-sort="num">Wartość</th><th class="num" data-sort="num">Mecze</th><th class="num" data-sort="num">G / CS</th><th class="num" data-sort="num">Asysty</th>
     </tr></thead>
     <tbody>
     {% for r in rows %}
@@ -60,12 +60,12 @@
     <tr class="group-row"><td colspan="9">{{ group_labels.get(r.group_order, "Inni") }} <span class="muted">({{ summary.by_group[r.group_order] }})</span></td></tr>
     {% endif %}
     <tr>
-      <td><div class="name"><a class="player-link" href="/players/{{ r.player.id }}">{{ r.player.shown_name }}</a></div><div class="sub">{{ nationality(r.player) }}</div></td>
-      <td class="num">{{ pos(r.position) }}</td>
-      <td class="num">{{ r.age if r.age is not none else "-" }}</td>
-      <td class="num">{{ ovr(r.ovr) }}</td>
-      <td class="num">{{ ovr(r.pot) }}</td>
-      <td>{{ r.value_eur | money }}</td>
+      <td data-value="{{ r.player.shown_name }}"><div class="name"><a class="player-link" href="/players/{{ r.player.id }}">{{ r.player.shown_name }}</a></div><div class="sub">{{ nationality(r.player) }}</div></td>
+      <td class="num" data-value="{{ r.position | position_order }}">{{ pos(r.position) }}</td>
+      <td class="num" data-value="{{ r.age if r.age is not none else '' }}">{{ r.age if r.age is not none else "-" }}</td>
+      <td class="num" data-value="{{ r.ovr if r.ovr is not none else '' }}">{{ ovr(r.ovr) }}</td>
+      <td class="num" data-value="{{ r.pot if r.pot is not none else '' }}">{{ ovr(r.pot) }}</td>
+      <td data-value="{{ r.value_eur if r.value_eur is not none else '' }}">{{ r.value_eur | money }}</td>
       <td class="num">{{ r.matches }}</td>
       <td class="num">{{ r.goals }}</td>
       <td class="num">{{ r.assists }}</td>

@@ -51,6 +51,7 @@ env.filters.update(
     flag_url=flag_url,
     percent=_percent,
     zip_self=_zip_self,
+    position_order=lambda p: POSITIONS.index(p) if p in POSITIONS else len(POSITIONS),
     options=_options,
 )
 env.globals.update(

@@ -584,3 +584,20 @@ def test_squad_page(client, setup):
     empty = client.get(f"/careers/{setup['career']}/squad?season=2030/31").text
     assert "Kadra 2026/27" in empty  # nieznany sezon: ostatni
     assert "kadra sezonu" in client.get(f"/careers/{setup['career']}").text
+
+
+def test_player_lists_have_sortable_columns(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000"))
+    assert "/static/app.js" in client.get("/").text
+    assert "sortable" in client.get("/static/app.js").text
+    for page in (
+        "/players/table",
+        f"/careers/{setup['career']}/squad",
+        f"/countries/{setup['pl']}",
+    ):
+        html = client.get(page).text
+        assert 'class="table sortable"' in html, page
+        assert 'data-sort="num"' in html, page
+    squad = client.get(f"/careers/{setup['career']}/squad").text
+    assert 'data-value="800000"' in squad and 'data-value="62"' in squad
