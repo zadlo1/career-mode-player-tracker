@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, club, country_select, club_select, errors as show_errors %}
+{% set active = "careers" %}
+{% block title %}Kariery · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Kariery</h1>
+<details class="card"{% if errors or not careers %} open{% endif %}>
+  <summary>Nowa kariera</summary>
+  {{ show_errors(errors) }}
+  {% set f = form or {} %}
+  {% if not clubs %}
+  <p>Najpierw <a href="/clubs#add-club">dodaj klub</a>, który poprowadzi menedżer.</p>
+  {% else %}
+  <form method="post" action="/careers" class="form">
+    <div class="grid3">
+      <label>Menedżer (nie zmienia się w trakcie kariery)<input name="manager_name" value="{{ f.manager_name or '' }}" required></label>
+      <label>Narodowość menedżera{{ country_select("manager_nationality_id", countries, f.manager_nationality_id, "Wybierz kraj") }}</label>
+      <label>Gra (numer FC)<input name="game" value="{{ f.game or '' }}" inputmode="numeric" placeholder="26" required></label>
+    </div>
+    <div class="grid3">
+      <label>Pierwszy klub{{ club_select("club_id", clubs, f.club_id, required=True) }}</label>
+      <label>Od sezonu<input name="from_season" value="{{ f.from_season or '' }}" placeholder="2025/26" required></label>
+      <label>Nazwa kariery (opcjonalnie)<input name="name" value="{{ f.name or '' }}" placeholder="np. Projekt Ekstraklasa"></label>
+    </div>
+    <button class="btn" type="submit">Utwórz karierę</button>
+  </form>
+  {% endif %}
+</details>
+
+{% if careers %}
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Kariera</th><th>Menedżer</th><th>Obecny klub</th><th class="num">Zawodnicy</th><th class="num">Trofea</th></tr></thead>
+    <tbody>
+    {% for c in careers %}
+    <tr>
+      <td class="name"><a class="plain" href="/careers/{{ c.id }}">FC {{ c.game }}{% if c.name %} · {{ c.name }}{% endif %}</a></td>
+      <td>{{ flag(c.manager_country_code) }}{{ c.manager_name }}</td>
+      <td>{{ club(c.club_id, c.club_name, logo_url) }}{% if c.club_since %} <span class="muted small">od {{ c.club_since }}</span>{% endif %}</td>
+      <td class="num"><a class="plain" href="/players?career={{ c.id }}">{{ c.players }}</a></td>
+      <td class="num">{% if c.trophies %}🏆 {{ c.trophies }}{% else %}-{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

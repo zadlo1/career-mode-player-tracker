@@ -5,6 +5,7 @@ repos:
       - id: fix-byte-order-marker
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: \.bat$
       - id: end-of-file-fixer
         exclude: \.min\.js$
       - id: trailing-whitespace

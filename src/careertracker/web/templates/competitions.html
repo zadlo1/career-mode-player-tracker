@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, select, country_select, errors as show_errors %}
+{% set active = "competitions" %}
+{% block title %}Rozgrywki · Career Mode Tracker{% endblock %}
+
+{% macro competition_fields(f, countries, types) %}
+<div class="grid5">
+  <label>Nazwa<input name="name" value="{{ f.name or '' }}" required placeholder="np. Premier League"></label>
+  <label>Rodzaj{{ select("type", types.items(), f.type or "league") }}</label>
+  <label>Państwo (ligi i puchary){{ country_select("country_id", countries, f.country_id, "-") }}</label>
+  <label>Poziom ligi<input name="tier" type="number" min="1" max="20" value="{{ f.tier or '' }}" placeholder="1 = najwyższy"></label>
+  <label>Region (kontynentalne)<input name="region" value="{{ f.region or '' }}" placeholder="np. Europa"></label>
+</div>
+{% endmacro %}
+
+{% block content %}
+<h1>Rozgrywki</h1>
+<details class="card" id="add-competition"{% if errors or not competitions %} open{% endif %}>
+  <summary>Dodaj rozgrywki</summary>
+  <p class="muted small">Ligi i puchary krajowe należą do państwa (kraj może mieć kilka pucharów, np. FA Cup i Carabao Cup). Rozgrywki kontynentalne (Liga Mistrzów, Liga Europy, Liga Konferencji…) nie mają państwa.</p>
+  {{ show_errors(errors) }}
+  <form method="post" action="/competitions" class="form">
+    {{ competition_fields(form or {}, countries, types) }}
+    <button class="btn" type="submit">Dodaj</button>
+  </form>
+</details>
+
+{% for type, label in types.items() %}
+{% set items = competitions | selectattr("type", "equalto", type) | list %}
+{% if items %}
+<section class="card">
+  <h2>{{ label }}</h2>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Nazwa</th><th>{% if type == "continental" %}Region{% else %}Państwo{% endif %}</th>{% if type == "league" %}<th class="num">Poziom</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for c in items %}
+    <tr>
+      <td class="name"><a class="plain" href="/competitions/{{ c.id }}">{{ c.name }}</a></td>
+      <td>{% if c.country_name %}{{ flag(c.country_code) }}{{ c.country_name }}{% else %}{{ c.region or "-" }}{% endif %}</td>
+      {% if type == "league" %}<td class="num">{{ c.tier or "-" }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endfor %}
+{% endblock %}

@@ -24,3 +24,10 @@ def next_season(text: str | None) -> str:
     if ONE_YEAR.match(text):
         return str(int(text) + 1)
     return ""
+
+
+def season_key(text: str) -> tuple[int, int]:
+    """Klucz sortowania: rok początku; przy tym samym roku najpierw format 2026."""
+    text = (text or "").strip()
+    year = int(text[:4]) if text[:4].isdigit() else 0
+    return year, int(bool(TWO_YEAR.match(text)))

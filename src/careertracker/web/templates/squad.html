@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "macros.html" import ovr, pos, flag, club as club_link, select, nationality, wdl, goals %}
+{% set active = "careers" %}
+{% block title %}Kadra {{ season }} · {{ career.manager_name }} · Career Mode Tracker{% endblock %}
+
+{% macro leaders(title, items, key, label) %}
+<div class="leaders">
+  <h3>{{ title }}</h3>
+  {% if items %}
+  <ol>{% for r in items %}<li><a class="plain" href="/players/{{ r.player.id }}">{{ r.player.shown_name }}</a> <strong>{{ r[key] }}</strong>{% if label %} <span class="muted small">{{ label }}</span>{% endif %}</li>{% endfor %}</ol>
+  {% else %}<p class="muted small">Brak danych.</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<p><a href="/careers/{{ career.id }}" class="back">← {{ career.manager_name }}, FC {{ career.game }}</a></p>
+<div class="page-head-row">
+  <h1>Kadra {{ season }}</h1>
+  {% if labels %}
+  <form method="get" class="inline-form">
+    <label>Sezon{{ select("season", labels | zip_self, season) }}</label>
+    <button class="btn btn-ghost" type="submit">Pokaż</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if not rows %}
+<div class="card"><p class="muted">Brak zawodników z sezonem w tej karierze. Dodaj sezony w <a href="/season-update?career={{ career.id }}">aktualizacji sezonu</a>.</p></div>
+{% else %}
+<section class="card">
+  {% if club %}<div class="club-line">{{ club_link(club.id, club.name, logo_url, big=True) }}</div>{% endif %}
+  <div class="stats stats-4">
+    <div><strong>{{ summary.players }}</strong><span>zawodników w kadrze</span></div>
+    <div><strong>{{ "%.1f" | format(summary.average_age) | replace(".", ",") if summary.average_age is not none else "-" }}</strong><span>średni wiek</span></div>
+    <div><strong>{{ "%.1f" | format(summary.average_ovr) | replace(".", ",") if summary.average_ovr is not none else "-" }}</strong><span>średni OVR</span></div>
+    <div><strong>{{ summary.total_value | money }}</strong><span>wartość kadry</span></div>
+  </div>
+  {% if results %}
+  <p class="small">
+    {% for r in results %}<span class="result-chip">{% if is_trophy(r.competition_type, r.league_position, r.stage) %}🏆 {% endif %}{{ r.competition_name }}: {{ result_text(r.competition_type, r.league_position, r.stage) }}</span>{% endfor %}
+  </p>
+  {% endif %}
+</section>
+
+<div class="grid3 cards">
+  <section class="card">{{ leaders("Najlepsi strzelcy", summary.top_scorers, "goals", "goli") }}</section>
+  <section class="card">{{ leaders("Najlepsi asystenci", summary.top_assists, "assists", "asyst") }}</section>
+  <section class="card">{{ leaders("Najwyższy OVR", summary.top_ovr, "ovr", "") }}</section>
+</div>
+
+<section class="card">
+  <div class="table-wrap"><table class="table sortable">
+    <thead><tr>
+      <th data-sort="text">Zawodnik</th><th class="num" data-sort="num">Poz.</th><th class="num" data-sort="num">Wiek</th><th class="num" data-sort="num">OVR</th><th class="num" data-sort="num">POT</th>
+      <th data-sort="num">Wartość</th><th class="num" data-sort="num">Mecze</th><th class="num" data-sort="num">G / CS</th><th class="num" data-sort="num">Asysty</th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% if loop.first or r.group_order != loop.previtem.group_order %}
+    <tr class="group-row"><td colspan="9">{{ group_labels.get(r.group_order, "Inni") }} <span class="muted">({{ summary.by_group[r.group_order] }})</span></td></tr>
+    {% endif %}
+    <tr>
+      <td data-value="{{ r.player.shown_name }}"><div class="name"><a class="player-link" href="/players/{{ r.player.id }}">{{ r.player.shown_name }}</a></div><div class="sub">{{ nationality(r.player) }}</div></td>
+      <td class="num" data-value="{{ r.position | position_order }}">{{ pos(r.position) }}</td>
+      <td class="num" data-value="{{ r.age if r.age is not none else '' }}">{{ r.age if r.age is not none else "-" }}</td>
+      <td class="num" data-value="{{ r.ovr if r.ovr is not none else '' }}">{{ ovr(r.ovr) }}</td>
+      <td class="num" data-value="{{ r.pot if r.pot is not none else '' }}">{{ ovr(r.pot) }}</td>
+      <td data-value="{{ r.value_eur if r.value_eur is not none else '' }}">{{ r.value_eur | money }}</td>
+      <td class="num">{{ r.matches }}</td>
+      <td class="num">{{ r.goals }}</td>
+      <td class="num">{{ r.assists }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

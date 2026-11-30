@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, club as club_link, select, country_select, player_name, ovr, errors as show_errors, wdl, goals %}
+{% set active = "clubs" %}
+{% block title %}{{ club.name }} · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<p><a href="/clubs" class="back">← Kluby</a></p>
+<section class="card player-head">
+  {% if logo %}<img class="photo logo-photo" src="{{ logo }}" alt="">{% else %}<div class="photo photo-empty">brak logo</div>{% endif %}
+  <div class="player-info">
+    <h1>{{ club.name }}{% if club.short_name %} <span class="muted">{{ club.short_name }}</span>{% endif %}</h1>
+    <div class="sub">{{ flag(club.country_code) }}<a class="plain" href="/countries/{{ club.country_id }}">{{ club.country_name }}</a></div>
+    {% if periods %}<div class="club-line">{{ periods[0].league_name }} <span class="muted small">od {{ periods[0].from_season }}</span></div>{% endif %}
+    {% if trophies %}<div class="sub">🏆 Trofea z Twoich karier: {{ trophies | length }}</div>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>Historia lig (awanse i spadki)</h2>
+  {% if periods %}
+  <div class="table-wrap"><table class="table compact-wide">
+    <thead><tr><th>Liga</th><th>Od sezonu</th><th>Do sezonu</th><th></th></tr></thead>
+    <tbody>
+    {% for p in periods %}
+    <tr>
+      <td class="name">{{ flag(p.country_code) }}<a class="plain" href="/competitions/{{ p.league_id }}">{{ p.league_name }}</a>{% if p.tier %} <span class="muted small">poziom {{ p.tier }}</span>{% endif %}</td>
+      <td>{{ p.from_season }}</td>
+      <td>{{ p.until or "nadal" }}</td>
+      <td><form method="post" action="/clubs/{{ club.id }}/leagues/{{ p.id }}/delete"><button class="btn btn-ghost small" type="submit">Usuń</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Brak zapisanej ligi.</p>{% endif %}
+  {{ show_errors(league_errors) }}
+  {% set lf = league_form or {} %}
+  <form method="post" action="/clubs/{{ club.id }}/leagues" class="inline-form">
+    <label>Od sezonu<input name="from_season" value="{{ lf.from_season or '' }}" placeholder="2027/28" required></label>
+    <label>gra w lidze
+      <select name="league_id" required><option value="">Wybierz ligę</option>{% for lg in leagues %}<option value="{{ lg.id }}"{% if lf.league_id == lg.id|string %} selected{% endif %}>{{ lg.name }} ({{ lg.country_name }})</option>{% endfor %}</select>
+    </label>
+    <button class="btn" type="submit">Zapisz zmianę ligi</button>
+  </form>
+</section>
+
+{% if results %}
+<section class="card">
+  <h2>Wyniki w Twoich karierach</h2>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Sezon</th><th>Rozgrywki</th><th>Wynik</th><th class="num">Z-R-P</th><th class="num">Bramki</th></tr></thead>
+    <tbody>
+    {% for r in results | reverse %}
+    <tr>
+      <td class="name"><a class="plain" href="/careers/{{ r.career_id }}#season-{{ r.season }}">{{ r.season }}</a></td>
+      <td><a class="plain" href="/competitions/{{ r.competition_id }}">{{ r.competition_name }}</a></td>
+      <td>{% if r in trophies %}🏆 {% endif %}{{ result_text(r.competition_type, r.league_position, r.stage) }}</td>
+      <td class="num">{{ wdl(r) }}</td><td class="num">{{ goals(r) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<div class="grid2 cards">
+  <section class="card">
+    <h2>Kariery w tym klubie</h2>
+    {% if careers %}<ul class="link-list">{% for c in careers %}<li><a href="/careers/{{ c.id }}">{{ career_label(c) }}</a></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Żaden Twój menedżer nie prowadził tego klubu.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Zawodnicy, którzy przyszli z tego klubu</h2>
+    {% if origin_players %}<ul class="link-list">{% for p in origin_players %}<li>{{ player_name(p) }} {{ ovr(p.max_ovr) }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Brak.</p>{% endif %}
+  </section>
+</div>
+
+<details class="card"{% if logo_errors %} open{% endif %}>
+  <summary>Logo</summary>
+  {{ show_errors(logo_errors) }}
+  <form method="post" action="/clubs/{{ club.id }}/logo" enctype="multipart/form-data" class="inline-form">
+    <label>Plik (PNG, JPG, WebP lub SVG, do 2 MB)<input type="file" name="logo" accept=".png,.jpg,.jpeg,.webp,.svg" required></label>
+    <button class="btn" type="submit">Zapisz logo</button>
+  </form>
+  {% if logo %}<form method="post" action="/clubs/{{ club.id }}/logo/delete" class="inline-form"><button class="btn btn-ghost" type="submit">Usuń logo</button></form>{% endif %}
+</details>
+
+<details class="card"{% if errors or delete_errors %} open{% endif %}>
+  <summary>Edytuj lub usuń klub</summary>
+  {{ show_errors(errors) }}
+  {% set f = form or club %}
+  <form method="post" action="/clubs/{{ club.id }}" class="form">
+    <div class="grid3">
+      <label>Nazwa<input name="name" value="{{ f.name }}" required></label>
+      <label>Skrót<input name="short_name" value="{{ f.short_name or '' }}"></label>
+      <label>Państwo{{ country_select("country_id", countries, f.country_id, required=True) }}</label>
+    </div>
+    <button class="btn" type="submit">Zapisz</button>
+  </form>
+  {{ show_errors(delete_errors) }}
+  <form method="post" action="/clubs/{{ club.id }}/delete" class="form danger-zone">
+    <p class="muted small">Zawodnicy i transfery stracą tylko odwołanie do klubu. Klubu prowadzonego w karierze nie da się usunąć.</p>
+    <label class="check"><input type="checkbox" name="confirm" value="1"> Potwierdzam usunięcie klubu</label>
+    <button class="btn btn-danger" type="submit">Usuń klub</button>
+  </form>
+</details>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import select %}
+{% set active = "rankings" %}
+{% block title %}Rankingi · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Rankingi</h1>
+<div class="layout">
+  <form class="card filters" method="get" action="/rankings"
+        hx-get="/rankings" hx-target="#rankings" hx-push-url="true" hx-trigger="change, input delay:400ms from:input[name=min_matches]">
+    <h2>Filtry</h2>
+    <label>Rodzaj rankingu{{ select("mode", modes.items(), mode) }}</label>
+    <label>Pozycja{{ select("position", position_options, position) }}</label>
+    <label>Rozgrywki (statystyki){{ select("competition", competition_options, competition_id, placeholder="Wszystkie (sumy sezonów)") }}</label>
+    <label>Minimum meczów w rankingach „na mecz”<input type="number" name="min_matches" min="1" value="{{ min_matches }}"></label>
+    <label>Kariera{{ select("career", career_options, filters.career_id, placeholder="Wszystkie") }}</label>
+    <label>Klub (w danym sezonie){{ select("club", club_options, season_filter.club_id, placeholder="Wszystkie") }}</label>
+    <label>Liga (w danym sezonie){{ select("league", league_options, season_filter.league_id, placeholder="Wszystkie") }}</label>
+    <label>Typ zawodnika{{ select("type", type_options.items(), filters.type) }}</label>
+    <label class="check"><input type="checkbox" name="fav" value="1"{% if filters.favorites %} checked{% endif %}> Tylko ulubieni</label>
+    <p class="muted small">Zawodnik jest liczony pod swoją aktualną pozycją, a sumują się sezony rozegrane na wybranej pozycji. Klub i liga dotyczą sezonu: liczą się sezony, w których klub kariery grał w tej lidze (z awansami i spadkami). Wybór rozgrywek liczy mecze, gole i asysty tylko z nich (np. król strzelców Ligi Mistrzów); brane są wtedy sezony z rozbiciem na rozgrywki.</p>
+    <noscript><button class="btn" type="submit">Pokaż</button></noscript>
+  </form>
+  <section id="rankings">{% include "partials/rankings.html" %}</section>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, club, select, country_select, errors as show_errors, wdl, goals %}
+{% set active = "competitions" %}
+{% block title %}{{ competition.name }} · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<p><a href="/competitions" class="back">← Rozgrywki</a></p>
+<h1>{{ competition.name }}</h1>
+<p class="muted">{{ types[competition.type] }}{% if competition.country_name %} · {{ flag(competition.country_code) }}<a class="plain" href="/countries/{{ competition.country_id }}">{{ competition.country_name }}</a>{% endif %}{% if competition.region %} · {{ competition.region }}{% endif %}{% if competition.tier %} · poziom {{ competition.tier }}{% endif %}</p>
+
+{% if competition.type == "league" %}
+<section class="card">
+  <h2>Kluby w lidze</h2>
+  {% if not seasons %}
+  <p class="muted">Żaden klub nie ma jeszcze tej ligi w historii. Ligę klubu ustawisz na stronie klubu („od sezonu X gra w lidze Y”), a wpisanie miejsca w tabeli w karierze dopisze ją automatycznie.</p>
+  {% else %}
+  <form method="get" class="inline-form">
+    <label>Sezon{{ select("season", seasons | zip_self, season) }}</label>
+    <button class="btn btn-ghost" type="submit">Pokaż</button>
+  </form>
+  {% if members %}<ul class="club-list">{% for k in members %}<li>{{ club(k.id, k.name, logo_url, big=True) }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">W sezonie {{ season }} brak klubów z tą ligą w historii.</p>{% endif %}
+  {% if former %}<p class="muted small">Grały w niej w innych sezonach: {% for k in former %}<a href="/clubs/{{ k.id }}">{{ k.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  <p class="hint">Lista pokazuje tylko kluby, których historię lig zapisałeś w bazie.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Wyniki Twoich zespołów</h2>
+  {% if results %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Sezon</th><th>Klub</th><th>Kariera</th><th>Wynik</th><th class="num">Z-R-P</th><th class="num">Bramki</th></tr></thead>
+    <tbody>
+    {% for r in results | reverse %}
+    <tr>
+      <td class="name">{{ r.season }}</td>
+      <td>{{ club(r.club_id, r.club_name, logo_url) }}</td>
+      <td><a class="plain" href="/careers/{{ r.career_id }}">{{ career_label(careers[r.career_id]) }}</a></td>
+      <td>{% if is_trophy(r.competition_type, r.league_position, r.stage) %}🏆 {% endif %}{{ result_text(r.competition_type, r.league_position, r.stage) }}</td>
+      <td class="num">{{ wdl(r) }}</td>
+      <td class="num">{{ goals(r) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Brak wyników. Zapisujesz je na stronie kariery.</p>{% endif %}
+</section>
+
+<details class="card"{% if errors or delete_errors %} open{% endif %}>
+  <summary>Edytuj lub usuń</summary>
+  {{ show_errors(errors) }}
+  {% set f = form or competition %}
+  <form method="post" action="/competitions/{{ competition.id }}" class="form">
+    <div class="grid5">
+      <label>Nazwa<input name="name" value="{{ f.name or '' }}" required></label>
+      <label>Rodzaj{{ select("type", types.items(), f.type) }}</label>
+      <label>Państwo{{ country_select("country_id", countries, f.country_id, "-") }}</label>
+      <label>Poziom ligi<input name="tier" type="number" min="1" max="20" value="{{ f.tier or '' }}"></label>
+      <label>Region<input name="region" value="{{ f.region or '' }}"></label>
+    </div>
+    <button class="btn" type="submit">Zapisz</button>
+  </form>
+  {{ show_errors(delete_errors) }}
+  <form method="post" action="/competitions/{{ competition.id }}/delete" class="form danger-zone">
+    <label class="check"><input type="checkbox" name="confirm" value="1"> Potwierdzam usunięcie (razem z historią lig klubów)</label>
+    <button class="btn btn-danger" type="submit">Usuń</button>
+  </form>
+</details>
+{% endblock %}

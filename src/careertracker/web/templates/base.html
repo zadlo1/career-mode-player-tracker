@@ -6,13 +6,32 @@
   <title>{% block title %}Career Mode Tracker{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
   <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
 </head>
 <body>
+  {% set nav = [
+    ("/", "Start", "home"),
+    ("/players", "Zawodnicy", "players"),
+    ("/careers", "Kariery", "careers"),
+    ("/season-update", "Aktualizacja sezonu", "season"),
+    ("/rankings", "Rankingi", "rankings"),
+    ("/clubs", "Kluby", "clubs"),
+    ("/competitions", "Rozgrywki", "competitions"),
+    ("/countries", "Państwa", "countries"),
+    ("/potential", "Model potencjału", "potential"),
+    ("/backup", "Kopia", "backup"),
+  ] %}
   <header class="topbar">
     <a class="brand" href="/">Career Mode Tracker</a>
+    <nav class="nav">
+      {% for href, label, key in nav %}
+      <a href="{{ href }}"{% if active == key %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
     <span class="version">v{{ version }}</span>
   </header>
   <main class="container">
+    {% if flash %}<div class="flash" role="status">{{ flash }}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>
