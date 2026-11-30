@@ -1,8 +1,11 @@
 """Połączenie z bazą SQLite i migracje schematu.
 
-Schemat jest zgodny z bazą z wersji Streamlit (``data/career.db``), więc starą bazę
-wystarczy skopiować do katalogu danych. Wersja schematu jest zapisana
-w ``PRAGMA user_version``.
+Słowniki (państwa, rozgrywki, kluby) są osobnymi tabelami. Klub należy do państwa,
+liga i puchar krajowy też, ale klub nie jest na stałe przypisany do ligi: tabela
+``club_leagues`` mówi, od którego sezonu klub gra w danej lidze (awans lub spadek to
+nowy wpis). Tak samo ``career_clubs`` zapisuje zmiany klubu przez menedżera kariery.
+
+Wersja schematu jest zapisana w ``PRAGMA user_version``.
 """
 
 import sqlite3
@@ -10,26 +13,96 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from careertracker.domain.countries import COUNTRIES, NAME_TO_CODE
+from careertracker.domain.countries import COUNTRIES
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS players (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    name          TEXT    NOT NULL,
-    display_name  TEXT,
-    position      TEXT    NOT NULL,
-    nationality   TEXT,
-    game          INTEGER NOT NULL,
-    managed_club  TEXT    NOT NULL,
-    original_club TEXT,
-    is_favorite   INTEGER NOT NULL DEFAULT 0,
-    is_generated  INTEGER NOT NULL DEFAULT 0,
-    squad_status  TEXT,
-    left_to       TEXT,
-    left_season   TEXT
+CREATE TABLE countries (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    code  TEXT UNIQUE,            -- kod flagi (PL, GB-ENG), może go nie być
+    name  TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS seasons (
+-- Rozgrywki: ligi i puchary krajowe (z państwem) oraz kontynentalne (bez państwa).
+CREATE TABLE competitions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    type        TEXT    NOT NULL
+                CHECK (type IN ('league', 'cup', 'continental', 'other')),
+    country_id  INTEGER REFERENCES countries(id),
+    tier        INTEGER,          -- poziom ligi, 1 = najwyższy
+    region      TEXT              -- np. Europa (dla rozgrywek kontynentalnych)
+);
+
+CREATE TABLE clubs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    short_name  TEXT,
+    country_id  INTEGER NOT NULL REFERENCES countries(id),
+    UNIQUE (country_id, name)
+);
+
+-- Od sezonu from_season klub gra w lidze league_id (do następnego wpisu).
+CREATE TABLE club_leagues (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    club_id      INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+    league_id    INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+    from_season  TEXT    NOT NULL,
+    UNIQUE (club_id, from_season)
+);
+
+-- Kariera: gra i menedżer (nie zmienia się w trakcie kariery).
+CREATE TABLE careers (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    game                    INTEGER NOT NULL,
+    manager_name            TEXT    NOT NULL,
+    manager_nationality_id  INTEGER REFERENCES countries(id),
+    name                    TEXT
+);
+
+-- Od sezonu from_season menedżer prowadzi klub club_id (zmiana klubu = nowy wpis).
+CREATE TABLE career_clubs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    career_id    INTEGER NOT NULL REFERENCES careers(id) ON DELETE CASCADE,
+    club_id      INTEGER NOT NULL REFERENCES clubs(id),
+    from_season  TEXT    NOT NULL,
+    UNIQUE (career_id, from_season)
+);
+
+-- Wynik prowadzonego zespołu w rozgrywkach w sezonie.
+CREATE TABLE team_results (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    career_id        INTEGER NOT NULL REFERENCES careers(id) ON DELETE CASCADE,
+    season           TEXT    NOT NULL,
+    club_id          INTEGER NOT NULL REFERENCES clubs(id),
+    competition_id   INTEGER NOT NULL REFERENCES competitions(id),
+    league_position  INTEGER,     -- miejsce w tabeli (ligi)
+    stage            TEXT,        -- osiągnięty etap (puchary i rozgrywki kontynentalne)
+    wins             INTEGER,
+    draws            INTEGER,
+    losses           INTEGER,
+    goals_for        INTEGER,
+    goals_against    INTEGER,
+    UNIQUE (career_id, season, competition_id)
+);
+
+CREATE TABLE players (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    career_id        INTEGER NOT NULL REFERENCES careers(id) ON DELETE CASCADE,
+    name             TEXT    NOT NULL,
+    display_name     TEXT,
+    position         TEXT    NOT NULL,
+    nationality_id   INTEGER REFERENCES countries(id),
+    origin_club_id   INTEGER REFERENCES clubs(id) ON DELETE SET NULL,
+    is_favorite      INTEGER NOT NULL DEFAULT 0,
+    is_generated     INTEGER NOT NULL DEFAULT 0,
+    squad_status     TEXT CHECK (squad_status IN ('left', 'retired')),
+    left_to_club_id  INTEGER REFERENCES clubs(id) ON DELETE SET NULL,
+    left_season      TEXT
+);
+
+-- Sezon zawodnika w klubie kariery (klub wynika z career_clubs). Sezonów na
+-- wypożyczeniu i w innych klubach nie zapisujemy.
+CREATE TABLE seasons (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     season     TEXT    NOT NULL,
@@ -42,58 +115,36 @@ CREATE TABLE IF NOT EXISTS seasons (
     assists    INTEGER NOT NULL DEFAULT 0,
     UNIQUE (player_id, season)
 );
+
+-- Transfery i wypożyczenia zawodnika (historia ruchów, bez wyników).
+CREATE TABLE transfers (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    player_id     INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    season        TEXT    NOT NULL,
+    kind          TEXT    NOT NULL
+                  CHECK (kind IN ('transfer', 'free', 'loan', 'loan_return')),
+    from_club_id  INTEGER REFERENCES clubs(id) ON DELETE SET NULL,
+    to_club_id    INTEGER REFERENCES clubs(id) ON DELETE SET NULL,
+    fee_eur       INTEGER
+);
+
+CREATE INDEX idx_seasons_player ON seasons(player_id);
+CREATE INDEX idx_transfers_player ON transfers(player_id);
+CREATE INDEX idx_players_career ON players(career_id);
+CREATE INDEX idx_club_leagues_league ON club_leagues(league_id);
+CREATE INDEX idx_team_results_competition ON team_results(competition_id);
 """
 
 
-def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
-    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
-
-
 def _migration_1(conn: sqlite3.Connection) -> None:
-    """Schemat startowy, także dla baz ze starszych wersji aplikacji Streamlit."""
+    """Schemat startowy i lista państw z flagami."""
     conn.executescript(SCHEMA)
-
-    if "position" not in _columns(conn, "seasons"):
-        conn.execute("ALTER TABLE seasons ADD COLUMN position TEXT")
-        conn.execute(
-            """
-            UPDATE seasons
-            SET position = (
-                SELECT p.position FROM players p WHERE p.id = seasons.player_id
-            )
-            WHERE position IS NULL
-            """
-        )
-
-    players = _columns(conn, "players")
-    if "is_generated" not in players:
-        conn.execute(
-            "ALTER TABLE players ADD COLUMN is_generated INTEGER NOT NULL DEFAULT 0"
-        )
-    for column in ("squad_status", "left_to", "left_season"):
-        if column not in players:
-            conn.execute(f"ALTER TABLE players ADD COLUMN {column} TEXT")
-
-    # Narodowości zapisane pełną nazwą zamieniane na kody flag.
-    rows = conn.execute(
-        "SELECT DISTINCT nationality FROM players "
-        "WHERE nationality IS NOT NULL AND TRIM(nationality) != ''"
-    ).fetchall()
-    for row in rows:
-        value = row["nationality"]
-        code = NAME_TO_CODE.get(value.strip().lower())
-        if value not in COUNTRIES and code:
-            conn.execute(
-                "UPDATE players SET nationality = ? WHERE nationality = ?",
-                (code, value),
-            )
+    conn.executemany(
+        "INSERT INTO countries (code, name) VALUES (?, ?)", COUNTRIES.items()
+    )
 
 
-def _migration_2(conn: sqlite3.Connection) -> None:
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_seasons_player ON seasons(player_id)")
-
-
-MIGRATIONS = [_migration_1, _migration_2]
+MIGRATIONS = [_migration_1]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

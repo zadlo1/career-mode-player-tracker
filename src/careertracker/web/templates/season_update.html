@@ -1,25 +1,20 @@
 {% extends "base.html" %}
-{% from "macros.html" import select, errors as show_errors %}
+{% from "macros.html" import select, club_select, errors as show_errors %}
 {% set active = "season" %}
 {% block title %}Aktualizacja sezonu · Career Mode Tracker{% endblock %}
 
 {% block content %}
 <h1>Aktualizacja sezonu</h1>
 {% if not career %}
-<div class="card"><p class="muted">Najpierw dodaj zawodników.</p></div>
+<div class="card"><p class="muted">Najpierw <a href="/careers">dodaj karierę</a> i zawodników.</p></div>
 {% else %}
-{% set game, club = career %}
 <form class="card inline-form" method="get" action="/season-update">
-  <label>Kariera
-    <select name="career" onchange="const [g, ...c] = this.value.split('|'); this.form.game.value = g; this.form.club.value = c.join('|'); this.form.submit()">
-      {% for g, c in careers %}<option value="{{ g }}|{{ c }}"{% if (g, c) == career %} selected{% endif %}>FC {{ g }} · {{ c }}</option>{% endfor %}
-    </select>
-  </label>
-  <input type="hidden" name="game" value="{{ game }}"><input type="hidden" name="club" value="{{ club }}">
+  <label>Kariera{{ select("career", careers, career.id) }}</label>
   <label>Co aktualizujesz{{ select("mode", [("start", "Początek sezonu"), ("end", "Koniec sezonu")], mode) }}</label>
   <button class="btn btn-ghost" type="submit">Pokaż</button>
+  <a class="small" href="/careers/{{ career.id }}">wyniki zespołu w tej karierze →</a>
 </form>
-{% set query = "game=" ~ game ~ "&club=" ~ (club | urlencode) %}
+{% set query = "career=" ~ career.id %}
 {{ show_errors(errors) }}
 
 {% if mode == "start" %}
@@ -27,12 +22,12 @@
   {% if not table.rows %}
   <p class="muted">W tej karierze nie ma zawodników w kadrze (wszyscy mają status odejścia).</p>
   {% else %}
-  <p class="muted small">Ostatni sezon tej kariery: {{ table.career_latest or "brak" }}. Wiek, OVR, wartość i pozycja są skopiowane z poprzedniego sezonu (wiek +1), statystyki startują od zera. Zawodnikom, którzy odeszli, ustaw status „Odszedł” albo „Emerytura” (nie dostaną nowego sezonu).</p>
+  <p class="muted small">Ostatni sezon tej kariery: {{ table.career_latest or "brak" }}. Wiek, OVR, wartość i pozycja są skopiowane z poprzedniego sezonu (wiek +1), statystyki startują od zera. Zawodnikom, którzy odeszli, ustaw status „Odszedł” albo „Emerytura”, a wypożyczonym „Wypożyczony” (zapisze się wypożyczenie, bez sezonu z wynikami).</p>
   <form method="post" action="/season-update/start?{{ query }}" class="form">
     <label class="narrow">Nowy sezon<input name="label" value="{{ form.label if form else table.suggested_label }}" placeholder="2027/28 lub 2027" required></label>
     <div class="table-wrap">
     <table class="table editable">
-      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd odszedł</th><th>Poz.</th><th>Wiek</th><th>OVR</th><th>Wartość (€)</th><th>Uwagi</th></tr></thead>
+      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd (odejście / wypożyczenie)</th><th>Poz.</th><th>Wiek</th><th>OVR</th><th>Wartość (€)</th><th>Uwagi</th></tr></thead>
       <tbody>
       {% for r in table.rows %}
       {% set pid = r.player_id %}
@@ -40,7 +35,7 @@
       <tr>
         <td class="name"><a href="/players/{{ pid }}">{{ r.name }}</a></td>
         <td>{{ select("status_" ~ pid, statuses.items(), sent.get("status_" ~ pid, r.status)) }}</td>
-        <td><input name="left_to_{{ pid }}" value="{{ sent.get('left_to_' ~ pid, r.left_to) }}" aria-label="Dokąd odszedł"></td>
+        <td>{{ club_select("left_to_" ~ pid, clubs, sent.get("left_to_" ~ pid, r.left_to_club_id), "-") }}</td>
         <td>{{ select("position_" ~ pid, positions | zip_self, sent.get("position_" ~ pid, r.position)) }}</td>
         <td><input class="w-num" type="number" min="14" max="50" name="age_{{ pid }}" value="{{ sent.get('age_' ~ pid, r.age if r.age is not none else '') }}" aria-label="Wiek"></td>
         <td><input class="w-num" type="number" min="0" max="99" name="ovr_{{ pid }}" value="{{ sent.get('ovr_' ~ pid, r.ovr if r.ovr is not none else '') }}" aria-label="OVR"></td>
@@ -61,7 +56,7 @@
   <p class="muted">Ta kariera nie ma jeszcze żadnych sezonów. Najpierw zrób „Początek sezonu”.</p>
   {% else %}
   <form method="get" action="/season-update" class="inline-form">
-    <input type="hidden" name="game" value="{{ game }}"><input type="hidden" name="club" value="{{ club }}"><input type="hidden" name="mode" value="end">
+    <input type="hidden" name="career" value="{{ career.id }}"><input type="hidden" name="mode" value="end">
     <label>Sezon{{ select("season", labels | zip_self, label) }}</label>
     <button class="btn btn-ghost" type="submit">Wybierz</button>
   </form>

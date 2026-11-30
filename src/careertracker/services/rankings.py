@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from careertracker.domain.leagues import LeagueIndex
 from careertracker.domain.money import format_money
 from careertracker.domain.positions import POSITION_GROUPS
 from careertracker.domain.stats import format_rate, per_match
@@ -62,11 +63,35 @@ def _season_position(season: dict, player: dict) -> str:
     return season.get("position") or player["start_position"]
 
 
-def select(players: list[dict], seasons: list[dict], positions: set[str] | None):
-    """Zawodnicy i ich sezony po filtrze pozycji (aktualna pozycja i pozycja sezonu)."""
+@dataclass
+class SeasonFilter:
+    """Które sezony się liczą: klub i liga w tamtym sezonie (z awansami i spadkami)."""
+
+    club_id: int | None = None
+    league_id: int | None = None
+    leagues: LeagueIndex | None = None
+
+    def accepts(self, season: dict) -> bool:
+        if self.club_id is not None and season["club_id"] != self.club_id:
+            return False
+        if self.league_id is not None:
+            index = self.leagues or LeagueIndex([])
+            if index.league_of(season["club_id"], season["season"]) != self.league_id:
+                return False
+        return True
+
+
+def select(
+    players: list[dict],
+    seasons: list[dict],
+    positions: set[str] | None,
+    season_filter: SeasonFilter | None = None,
+):
+    """Zawodnicy i ich sezony po filtrach pozycji, klubu i ligi."""
     if positions is not None:
         players = [p for p in players if p["position"] in positions]
     by_id = {p["id"]: p for p in players}
+    season_filter = season_filter or SeasonFilter()
     chosen = [
         s
         for s in seasons
@@ -74,6 +99,7 @@ def select(players: list[dict], seasons: list[dict], positions: set[str] | None)
         and (
             positions is None or _season_position(s, by_id[s["player_id"]]) in positions
         )
+        and season_filter.accepts(s)
     ]
     return players, chosen
 
@@ -389,9 +415,10 @@ def build_rankings(
     mode: str = "players",
     position: str = "",
     min_matches: int = DEFAULT_MIN_MATCHES,
+    season_filter: SeasonFilter | None = None,
 ) -> list[Ranking]:
     positions = positions_for(position)
-    players, seasons = select(players, seasons, positions)
+    players, seasons = select(players, seasons, positions, season_filter)
     if not players or not seasons:
         return []
     outfield = positions is None or positions != {"GK"}

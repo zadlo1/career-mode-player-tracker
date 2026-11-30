@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import ovr, pos, nationality, club, errors, player_fields, season_fields, select %}
+{% from "macros.html" import ovr, pos, nationality, club, errors, player_fields, season_fields, select, club_select %}
 {% set active = "players" %}
 {% block title %}{{ player.shown_name }} · Career Mode Tracker{% endblock %}
 
@@ -23,9 +23,9 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
   <div class="player-info">
     <h1>{{ player.shown_name }} {{ pos(player.position) }}{% if player.is_generated %}<span class="tag">wygenerowany</span>{% endif %}</h1>
     {% if player.name != player.shown_name %}<div class="sub">{{ player.name }}</div>{% endif %}
-    <div class="sub">{{ nationality(player.nationality) }}</div>
-    <div class="club-line">{% if player.original_club %}{{ club(player.original_club, logo_url, big=True) }}{% else %}<span class="muted">Brak klubu początkowego</span>{% endif %}</div>
-    <div class="sub">FC {{ player.game }} · kariera: {{ player.managed_club }}{% if status_text %} · {{ status_text }}{% endif %}</div>
+    <div class="sub">{{ nationality(player) }}</div>
+    <div class="club-line">{% if player.origin_club %}<span class="muted small">przyszedł z</span> {{ club(player.origin_club_id, player.origin_club, logo_url, big=True) }}{% else %}<span class="muted">Wychowanek / brak klubu pochodzenia</span>{% endif %}</div>
+    <div class="sub"><a class="plain" href="/careers/{{ player.career_id }}">FC {{ player.game }} · {{ player.manager_name }}</a>{% if status_text %} · {{ status_text }}{% endif %}</div>
   </div>
   <div class="player-actions">{% include "partials/favorite.html" %}</div>
 </section>
@@ -38,7 +38,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
   <div class="table-wrap">
   <table class="table">
     <thead><tr>
-      <th>Sezon</th><th class="num">Poz.</th><th class="num">Wiek</th><th class="num">OVR</th>
+      <th>Sezon</th><th>Klub</th><th class="num">Poz.</th><th class="num">Wiek</th><th class="num">OVR</th>
       <th class="num" title="Szacowany potencjał">POT (szac.)</th><th>Wartość</th>
       <th class="num">Mecze</th><th class="num">{{ goals_label }}</th><th class="num">Asysty</th>
       <th class="num">{{ "CS %" if is_goalkeeper else "Gole / mecz" }}</th><th class="num">Asysty / mecz</th><th></th>
@@ -47,6 +47,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
     {% for s in seasons %}
       <tr{% if edit_season and s.id == edit_season.id %} class="selected"{% endif %}>
         <td class="name">{{ s.season }}</td>
+        <td>{% if s.club %}{{ club(s.club.id, s.club.name, logo_url) }}{% if s.league %}<div class="sub">{{ s.league.name }}</div>{% endif %}{% else %}<span class="muted">-</span>{% endif %}</td>
         <td class="num">{{ pos(s.position) }}</td>
         <td class="num">{{ s.age if s.age is not none else "-" }}</td>
         <td class="num">{{ ovr(s.ovr) }}</td>
@@ -62,7 +63,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
     {% endfor %}
     </tbody>
     <tfoot><tr class="total">
-      <td>Razem<div class="sub">OVR = maksimum</div></td><td></td><td></td>
+      <td>Razem<div class="sub">OVR = maksimum</div></td><td></td><td></td><td></td>
       <td class="num">{{ ovr(totals.max_ovr) }}</td><td></td><td></td>
       <td class="num">{{ totals.matches }}</td><td class="num">{{ totals.goals }}</td><td class="num">{{ totals.assists }}</td>
       <td class="num">{{ per_match(totals.goals, totals.matches) | rate(is_goalkeeper) }}</td>
@@ -95,7 +96,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
 
 <details class="card" id="add-season"{% if season_errors %} open{% endif %}>
   <summary>Dodaj sezon</summary>
-  {% if seasons %}<p class="muted small">Pola są wypełnione propozycją na podstawie poprzedniego sezonu.</p>{% endif %}
+  <p class="muted small">Sezony zapisujemy tylko w klubie kariery (klub wynika z tego, kogo prowadził menedżer). Sezonu na wypożyczeniu nie dodawaj, zapisz je w transferach.{% if seasons %} Pola są wypełnione propozycją na podstawie poprzedniego sezonu.{% endif %}</p>
   {{ errors(season_errors) }}
   <form method="post" action="/players/{{ player.id }}/seasons" class="form">
     {{ season_fields(season_form or suggestion, season_positions, goals_label) }}
@@ -123,20 +124,62 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
 </details>
 {% endif %}
 
+<section class="card" id="transfers">
+  <h2>Transfery i wypożyczenia</h2>
+  {% if transfers %}
+  <div class="table-wrap">
+  <table class="table compact-wide">
+    <thead><tr><th>Sezon</th><th>Rodzaj</th><th>Z klubu</th><th>Do klubu</th><th>Kwota</th><th></th></tr></thead>
+    <tbody>
+    {% for t in transfers %}
+    <tr>
+      <td class="name">{{ t.season }}</td>
+      <td>{{ transfer_kinds[t.kind] }}</td>
+      <td>{{ club(t.from_club_id, t.from_club, logo_url) }}</td>
+      <td>{{ club(t.to_club_id, t.to_club, logo_url) }}</td>
+      <td>{{ t.fee_eur | money }}</td>
+      <td><form method="post" action="/players/{{ player.id }}/transfers/{{ t.id }}/delete"><button class="btn btn-ghost small" type="submit">Usuń</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Brak zapisanych transferów.</p>
+  {% endif %}
+  <details{% if transfer_errors %} open{% endif %}>
+    <summary class="small">Dodaj transfer</summary>
+    {{ errors(transfer_errors) }}
+    {% set tf = transfer_form or {"season": seasons[-1].season if seasons else "", "from_club_id": seasons[-1].club_id if seasons else none} %}
+    <form method="post" action="/players/{{ player.id }}/transfers" class="form">
+      <div class="grid5">
+        <label>Sezon<input name="season" value="{{ tf.season or '' }}" placeholder="2027/28" required></label>
+        <label>Rodzaj{{ select("kind", transfer_kinds.items(), tf.kind or "transfer") }}</label>
+        <label>Z klubu{{ club_select("from_club_id", clubs, tf.from_club_id, "-") }}</label>
+        <label>Do klubu{{ club_select("to_club_id", clubs, tf.to_club_id, "-") }}</label>
+        <label>Kwota (€)<input name="fee_eur" value="{{ tf.fee_eur or '' }}" placeholder="opcjonalnie" inputmode="numeric"></label>
+      </div>
+      <p class="hint">Sprzedaż zawodnika zapisz też w statusie (Edytuj zawodnika → Odszedł), żeby nie pojawiał się w kadrze. Brakuje klubu? <a href="/clubs#add-club">Dodaj</a>.</p>
+      <button class="btn" type="submit">Zapisz transfer</button>
+    </form>
+  </details>
+</section>
+
 <details class="card" id="edit-player"{% if edit_errors or delete_errors %} open{% endif %}>
   <summary>Edytuj lub usuń zawodnika</summary>
   {{ errors(edit_errors) }}
   {% set f = edit_form or {
-    "name": player.name, "display_name": player.display_name, "position": player.start_position,
-    "nationality": player.nationality, "game": player.game, "managed_club": player.managed_club,
-    "original_club": player.original_club, "is_generated": player.is_generated,
-    "squad_status": player.squad_status or "", "left_to": player.left_to, "left_season": player.left_season,
+    "id": player.id, "name": player.name, "display_name": player.display_name,
+    "position": player.start_position, "career_id": player.career_id,
+    "nationality_id": player.nationality_id, "origin_club_id": player.origin_club_id,
+    "is_generated": player.is_generated, "squad_status": player.squad_status or "",
+    "left_to_club_id": player.left_to_club_id, "left_season": player.left_season,
   } %}
   <form method="post" action="/players/{{ player.id }}" class="form">
-    {{ player_fields(f, games, clubs, all_clubs, "edit") }}
+    {{ player_fields(f, career_options, countries, clubs) }}
     <div class="grid3">
       <label>Status w klubie{{ select("squad_status", squad_statuses.items(), f.squad_status or "") }}</label>
-      <label>Dokąd odszedł (opcjonalnie)<input name="left_to" value="{{ f.left_to or '' }}"></label>
+      <label>Dokąd odszedł (opcjonalnie){{ club_select("left_to_club_id", clubs, f.left_to_club_id, "-") }}</label>
       <label>Sezon odejścia (opcjonalnie)<input name="left_season" value="{{ f.left_season or '' }}" placeholder="2027/28"></label>
     </div>
     <button class="btn" type="submit">Zapisz zmiany</button>

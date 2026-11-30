@@ -5,8 +5,16 @@ import sqlite3
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 
+from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
+from careertracker.domain.leagues import CareerClubIndex, LeagueIndex
 from careertracker.services import players as svc
+from careertracker.services.catalog import (
+    TRANSFER_KINDS,
+    career_label,
+    parse_transfer_form,
+    sort_countries,
+)
 from careertracker.services.images import ClubLogos, PlayerPhotos
 from careertracker.services.potential import (
     build_model,
@@ -20,13 +28,18 @@ from careertracker.web.templating import redirect, render, templates
 router = APIRouter()
 
 
+def _int_param(request: Request, key: str) -> int | None:
+    value = request.query_params.get(key, "")
+    return int(value) if value.isdigit() else None
+
+
 def _filters(request: Request) -> svc.PlayerFilters:
     q = request.query_params
-    game = q.get("game", "")
     return svc.PlayerFilters(
         search=q.get("search", ""),
-        game=int(game) if game.isdigit() else None,
-        club=q.get("club", ""),
+        career_id=_int_param(request, "career"),
+        nationality_id=_int_param(request, "country"),
+        origin_club_id=_int_param(request, "origin"),
         favorites=q.get("fav") == "1",
         type=q.get("type", ""),
         status=q.get("status", ""),
@@ -36,11 +49,22 @@ def _filters(request: Request) -> svc.PlayerFilters:
 
 
 def _form_options(conn: sqlite3.Connection) -> dict:
+    careers = cat.list_careers(conn)
     return {
-        "games": repo.games(conn),
-        "clubs": repo.managed_clubs(conn),
-        "all_clubs": repo.all_clubs(conn),
+        "careers": careers,
+        "career_options": [(c["id"], career_label(c)) for c in careers],
+        "countries": sort_countries(cat.list_countries(conn)),
+        "clubs": cat.list_clubs(conn),
     }
+
+
+def _choices(conn: sqlite3.Connection) -> svc.Choices:
+    options = _form_options(conn)
+    return svc.Choices(
+        countries={c["id"] for c in options["countries"]},
+        clubs={c["id"] for c in options["clubs"]},
+        careers={c["id"] for c in options["careers"]},
+    )
 
 
 def _list_context(conn, request: Request, logos_: ClubLogos) -> dict:
@@ -56,6 +80,22 @@ def _list_context(conn, request: Request, logos_: ClubLogos) -> dict:
         "sort_options": svc.SORT_OPTIONS,
         "type_options": svc.TYPE_OPTIONS,
         "status_options": svc.STATUS_OPTIONS,
+        "used_countries": sorted(
+            {
+                (p["nationality_id"], p["nationality_name"])
+                for p in everyone
+                if p["nationality_id"]
+            },
+            key=lambda c: c[1],
+        ),
+        "used_origins": sorted(
+            {
+                (p["origin_club_id"], p["origin_club"])
+                for p in everyone
+                if p["origin_club_id"]
+            },
+            key=lambda c: c[1].lower(),
+        ),
     }
 
 
@@ -87,7 +127,7 @@ async def add_player(
     logos_: Logos,
 ):
     form = await form_data(request)
-    data, errors = svc.parse_player_form(form)
+    data, errors = svc.parse_player_form(form, _choices(conn))
     if errors:
         context = _list_context(conn, request, logos_) | _form_options(conn)
         context |= {"add_errors": errors, "add_form": form}
@@ -116,8 +156,15 @@ def _player_context(
     edit_season_id: int | None = None,
 ) -> dict:
     seasons = repo.player_seasons(conn, player["id"])
+    leagues = {lg["id"]: lg for lg in cat.list_leagues(conn)}
+    clubs = {c["id"]: c for c in cat.list_clubs(conn)}
+    league_index = LeagueIndex(cat.all_club_leagues(conn))
+    club_index = CareerClubIndex(cat.all_career_clubs(conn))
     for s in seasons:
         s["position"] = s["position"] or player["start_position"]
+        s["club_id"] = club_index.club_of(player["career_id"], s["season"])
+        s["club"] = clubs.get(s["club_id"])
+        s["league"] = leagues.get(league_index.league_of(s["club_id"], s["season"]))
     model = build_model(conn)
     for s, estimate in zip(
         seasons, player_potentials(player, seasons, model), strict=True
@@ -146,6 +193,9 @@ def _player_context(
         "status_text": svc.status_text(player),
         "season_positions": svc.season_position_options(player["position"]),
         "suggestion": svc.suggest_next_season(seasons, player["position"]),
+        "transfers": repo.player_transfers(conn, player["id"]),
+        "transfer_kinds": TRANSFER_KINDS,
+        "career": cat.get_career(conn, player["career_id"]),
         "edit_season": edit_season,
         "model": model_summary(model),
         "ovr_chart": ovr_chart(seasons),
@@ -187,8 +237,9 @@ async def update_player(
 ):
     player = _player_or_404(conn, player_id)
     form = await form_data(request)
-    data, errors = svc.parse_player_form(form)
-    status, status_errors = svc.parse_status_form(form)
+    choices = _choices(conn)
+    data, errors = svc.parse_player_form(form, choices)
+    status, status_errors = svc.parse_status_form(form, choices.clubs)
     errors += status_errors
     if errors:
         return _player_errors(
@@ -343,6 +394,40 @@ async def delete_season(
         )
     repo.delete_season(conn, season_id)
     return redirect(f"/players/{player_id}", f"Usunięto sezon {season['season']}")
+
+
+# ---------- transfery ----------
+
+
+@router.post("/players/{player_id}/transfers", response_class=HTMLResponse)
+async def add_transfer(
+    request: Request, player_id: int, conn: Conn, logos_: Logos, photos_: Photos
+):
+    player = _player_or_404(conn, player_id)
+    form = await form_data(request)
+    data, errors = parse_transfer_form(form, _choices(conn).clubs)
+    if errors:
+        return _player_errors(
+            request,
+            conn,
+            player,
+            logos_,
+            photos_,
+            transfer_errors=errors,
+            transfer_form=form,
+        )
+    repo.add_transfer(conn, player_id, data)
+    return redirect(
+        f"/players/{player_id}#transfers",
+        f"Zapisano: {TRANSFER_KINDS[data.kind].lower()} ({data.season})",
+    )
+
+
+@router.post("/players/{player_id}/transfers/{transfer_id}/delete")
+def delete_transfer(player_id: int, transfer_id: int, conn: Conn):
+    _player_or_404(conn, player_id)
+    repo.delete_transfer(conn, player_id, transfer_id)
+    return redirect(f"/players/{player_id}#transfers", "Usunięto transfer.")
 
 
 # ---------- zdjęcie ----------

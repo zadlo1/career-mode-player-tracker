@@ -1,37 +1,45 @@
 {% extends "base.html" %}
-{% from "macros.html" import errors as show_errors %}
+{% from "macros.html" import flag, club, select, country_select, competition_select, errors as show_errors %}
 {% set active = "clubs" %}
 {% block title %}Kluby · Career Mode Tracker{% endblock %}
 
 {% block content %}
 <h1>Kluby</h1>
-{% if not clubs %}
-<div class="card"><p class="muted">Najpierw dodaj zawodnika, żeby pojawił się klub.</p></div>
-{% else %}
-<section class="card">
-  <h2>Wgraj logo</h2>
+<details class="card" id="add-club"{% if errors or not clubs %} open{% endif %}>
+  <summary>Dodaj klub</summary>
   {{ show_errors(errors) }}
-  <form method="post" action="/clubs/logo" enctype="multipart/form-data" class="inline-form">
-    <label>Klub
-      <select name="club">{% for name, url in clubs %}<option{% if name == selected %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-    </label>
-    <label>Plik (PNG, JPG, WebP lub SVG, do 2 MB)<input type="file" name="logo" accept=".png,.jpg,.jpeg,.webp,.svg" required></label>
-    <button class="btn" type="submit">Zapisz logo</button>
+  {% set f = form or {} %}
+  <form method="post" action="/clubs" class="form">
+    <div class="grid3">
+      <label>Nazwa<input name="name" value="{{ f.name or '' }}" required placeholder="np. Lech Poznań"></label>
+      <label>Skrót (opcjonalnie)<input name="short_name" value="{{ f.short_name or '' }}" placeholder="LPO"></label>
+      <label>Państwo{{ country_select("country_id", countries, f.country_id, required=True) }}</label>
+    </div>
+    <div class="grid3">
+      <label>Liga (opcjonalnie)
+        <select name="league_id"><option value="">-</option>{% for lg in leagues %}<option value="{{ lg.id }}"{% if f.league_id == lg.id|string %} selected{% endif %}>{{ lg.name }} ({{ lg.country_name }})</option>{% endfor %}</select>
+      </label>
+      <label>Od sezonu<input name="from_season" value="{{ f.from_season or '' }}" placeholder="2026/27"></label>
+    </div>
+    <p class="hint">Liga nie jest przypisana do klubu na stałe: na stronie klubu dopiszesz awanse i spadki („od sezonu X w lidze Y”). Brakuje ligi? <a href="/competitions#add-competition">Dodaj</a>.</p>
+    <button class="btn" type="submit">Dodaj klub</button>
   </form>
-</section>
+</details>
+
+{% if clubs %}
 <section class="card">
-  <h2>Loga</h2>
-  <ul class="club-list">
-    {% for name, url in clubs %}
-    <li>
-      {% if url %}<img class="logo logo-big" src="{{ url }}" alt="">{% else %}<span class="logo logo-big logo-empty"></span>{% endif %}
-      <span class="name">{{ name }}</span>
-      {% if url %}
-      <form method="post" action="/clubs/logo/delete"><input type="hidden" name="club" value="{{ name }}"><button class="btn btn-ghost small" type="submit">Usuń logo</button></form>
-      {% else %}<span class="muted small">brak logo</span>{% endif %}
-    </li>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Klub</th><th>Państwo</th><th>Ostatnia znana liga</th></tr></thead>
+    <tbody>
+    {% for k in clubs %}
+    <tr>
+      <td class="name">{{ club(k.id, k.name, logo_url) }}{% if k.short_name %} <span class="muted small">{{ k.short_name }}</span>{% endif %}</td>
+      <td>{{ flag(k.country_code) }}{{ k.country_name }}</td>
+      <td>{% if k.league %}<a class="plain" href="/competitions/{{ k.league.id }}">{{ k.league.name }}</a> <span class="muted small">od {{ k.league_since }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+    </tr>
     {% endfor %}
-  </ul>
+    </tbody>
+  </table></div>
 </section>
 {% endif %}
 {% endblock %}

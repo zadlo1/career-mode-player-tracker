@@ -13,7 +13,7 @@
       <th class="num" title="Wiek, w którym zawodnik miał najwyższy OVR">Wiek peaku</th>
       <th class="num">Max OVR</th>
       <th>Max wartość</th>
-      <th>Klub początkowy</th>
+      <th>Skąd przyszedł</th>
       <th class="num">Mecze</th>
       <th class="num">G / CS</th>
       <th class="num">Asysty</th>
@@ -25,12 +25,12 @@
     <tr>
       <td>
         <div class="name">{{ player_name(p) }}</div>
-        <div class="sub">{{ nationality(p.nationality) }}{% if p.nationality and st %} · {% endif %}{{ st }}</div>
+        <div class="sub">{{ nationality(p) }}{% if p.nationality_id and st %} · {% endif %}{{ st }}</div>
       </td>
       <td class="num">{{ p.peak_age if p.peak_age is not none else "-" }}</td>
       <td class="num">{{ ovr(p.max_ovr) }}</td>
       <td>{{ p.max_value | money }}</td>
-      <td><div class="name">{{ club(p.original_club, logo_url) }}</div><div class="sub">FC {{ p.game }}</div></td>
+      <td><div class="name">{{ club(p.origin_club_id, p.origin_club, logo_url) }}</div><div class="sub">FC {{ p.game }} · {{ p.manager_name }}</div></td>
       <td class="num">{{ p.matches }}</td>
       <td class="num">{{ p.goals }}</td>
       <td class="num">{{ p.assists }}</td>

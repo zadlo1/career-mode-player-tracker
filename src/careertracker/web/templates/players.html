@@ -4,18 +4,22 @@
 {% block title %}Zawodnicy · Career Mode Tracker{% endblock %}
 
 {% block content %}
-<div class="page-head">
-  <h1>Zawodnicy</h1>
-</div>
+<h1>Zawodnicy</h1>
 
+{% if not careers %}
+<div class="card">
+  <p>Zawodnicy należą do kariery. Zacznij od <a href="/careers">dodania kariery</a> (menedżer i prowadzony klub).</p>
+</div>
+{% else %}
 <details class="card"{% if add_errors %} open{% endif %}>
   <summary>Dodaj zawodnika</summary>
   {{ errors(add_errors) }}
   <form method="post" action="/players" class="form">
-    {{ player_fields(add_form or {}, games, clubs, all_clubs, "add") }}
+    {{ player_fields(add_form or {"career_id": filters.career_id or (careers[0].id if careers | length == 1 else none)}, career_options, countries, clubs) }}
     <button class="btn" type="submit">Dodaj zawodnika</button>
   </form>
 </details>
+{% endif %}
 
 <div class="layout">
   <form class="card filters" method="get" action="/"
@@ -23,8 +27,9 @@
         hx-trigger="change, input delay:300ms from:input[name=search]">
     <h2>Filtry</h2>
     <label>Szukaj zawodnika<input type="search" name="search" value="{{ filters.search }}" placeholder="też po pełnym nazwisku"></label>
-    <label>Gra{{ select("game", games | zip_self, filters.game or "", placeholder="Wszystkie") }}</label>
-    <label>Mój klub{{ select("club", clubs | zip_self, filters.club, placeholder="Wszystkie") }}</label>
+    <label>Kariera{{ select("career", career_options, filters.career_id, placeholder="Wszystkie") }}</label>
+    <label>Narodowość{{ select("country", used_countries, filters.nationality_id, placeholder="Wszystkie") }}</label>
+    <label>Klub pochodzenia{{ select("origin", used_origins, filters.origin_club_id, placeholder="Wszystkie") }}</label>
     <label>Typ zawodnika{{ select("type", type_options.items(), filters.type) }}</label>
     <label>Status w klubie{{ select("status", status_options.items(), filters.status) }}</label>
     <label>Sortuj po{{ select("sort", sort_options.items(), filters.sort) }}</label>

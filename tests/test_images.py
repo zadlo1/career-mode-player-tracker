@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from careertracker.services.images import ClubLogos, PlayerPhotos, slugify
+from careertracker.services.images import ClubLogos, PlayerPhotos
 
 
 def png(size=(400, 300)) -> bytes:
@@ -12,34 +12,19 @@ def png(size=(400, 300)) -> bytes:
     return buffer.getvalue()
 
 
-@pytest.mark.parametrize(
-    ("name", "slug"),
-    [
-        ("Wisła Kraków", "wisla-krakow"),
-        ("FC København", "fc-kobenhavn"),
-        ("1. FC Köln", "1-fc-koln"),
-    ],
-)
-def test_slugify(name, slug):
-    assert slugify(name) == slug
-
-
-def test_slugify_falls_back_to_hash():
-    assert slugify("???").startswith("club-")
-
-
 def test_logo_is_resized_and_replaced(tmp_path):
     logos = ClubLogos(tmp_path)
-    logos.save("Wisła Kraków", png(), "logo.jpg")
-    path = logos.find("Wisła Kraków")
-    assert path.name == "wisla-krakow.png"
+    logos.save(4, png(), "logo.jpg")
+    path = logos.find(4)
+    assert path.name == "4.png"
     assert max(Image.open(path).size) == 128
-    assert logos.url("Wisła Kraków").startswith("/media/clubs/wisla-krakow?v=")
+    assert logos.url(4).startswith("/media/clubs/4?v=")
 
-    logos.save("Wisła Kraków", b"<svg xmlns='http://www.w3.org/2000/svg'/>", "a.svg")
-    assert logos.find("Wisła Kraków").suffix == ".svg"
+    logos.save(4, b"<svg xmlns='http://www.w3.org/2000/svg'/>", "a.svg")
+    assert logos.find(4).suffix == ".svg"
     assert len(list(tmp_path.iterdir())) == 1
-    assert logos.delete("Wisła Kraków") and logos.url("Wisła Kraków") is None
+    assert logos.delete(4) and logos.url(4) is None
+    assert logos.url(None) is None
 
 
 @pytest.mark.parametrize(
@@ -55,14 +40,7 @@ def test_logo_is_resized_and_replaced(tmp_path):
 )
 def test_invalid_logos(tmp_path, data, filename, message):
     with pytest.raises(ValueError, match=message):
-        ClubLogos(tmp_path).save("Klub", data, filename)
-
-
-def test_find_by_slug_rejects_paths(tmp_path):
-    logos = ClubLogos(tmp_path)
-    logos.save("Klub", png(), "a.png")
-    assert logos.find_by_slug("klub") is not None
-    assert logos.find_by_slug("../klub") is None
+        ClubLogos(tmp_path).save(1, data, filename)
 
 
 def test_photos(tmp_path):

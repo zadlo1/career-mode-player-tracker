@@ -14,6 +14,7 @@ def season(pid, label, matches=0, goals=0, assists=0, ovr=None, value=None, **ex
     return {
         "player_id": pid,
         "season": label,
+        "club_id": extra.get("club", 1),
         "position": extra.get("position"),
         "age": extra.get("age"),
         "ovr": ovr,
@@ -33,7 +34,7 @@ SEASONS = [
     season(1, "2026/27", 30, 20, 5, ovr=70, value=5_000_000, age=20),
     season(1, "2027/28", 10, 9, 1, ovr=76, value=12_000_000, age=21),
     season(2, "2026/27", 30, 2, 6, ovr=68, value=3_000_000, age=22),
-    season(2, "2027/28", 20, 1, 1, ovr=69, position="CDM"),
+    season(2, "2027/28", 20, 1, 1, ovr=69, position="CDM", club=2),
     season(3, "2026/27", 30, 12, 0, ovr=75),
 ]
 
@@ -98,3 +99,20 @@ def test_position_choices():
     assert svc.positions_for("ATT") == {"LW", "RW", "CF", "ST"}
     assert svc.positions_for("CB") == {"CB"}
     assert svc.positions_for("bzdura") is None
+
+
+def test_club_and_league_filters_work_per_season():
+    leagues = svc.LeagueIndex(
+        [
+            {"club_id": 1, "league_id": 10, "from_season": "2026/27"},
+            {"club_id": 1, "league_id": 20, "from_season": "2027/28"},  # spadek
+        ]
+    )
+    by_club = svc.SeasonFilter(club_id=2)
+    assert values(
+        by_key(svc.build_rankings(PLAYERS, SEASONS, season_filter=by_club))["assists"]
+    ) == [("Obrońca", "1")]
+    in_top = svc.SeasonFilter(league_id=10, leagues=leagues)
+    rankings = by_key(svc.build_rankings(PLAYERS, SEASONS, season_filter=in_top))
+    # tylko sezon 2026/27 (klub 1 w lidze 10); 2027/28 klub 1 grał już w lidze 20
+    assert values(rankings["scorers"]) == [("Napastnik", "20"), ("Obrońca", "2")]

@@ -1,9 +1,6 @@
 """Loga klubów i zdjęcia zawodników zapisywane w katalogu danych."""
 
-import hashlib
 import io
-import re
-import unicodedata
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -13,21 +10,6 @@ LOGO_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
 PHOTO_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 LOGO_SIZE = 128
 PHOTO_SIZE = 256
-
-_SPECIAL = {"ł": "l", "ø": "o", "đ": "d", "ß": "ss", "æ": "ae", "œ": "oe"}
-
-
-def slugify(name: str) -> str:
-    """Nazwa pliku z nazwy klubu (zgodna z wersją Streamlit)."""
-    text = name.strip().lower()
-    for char, replacement in _SPECIAL.items():
-        text = text.replace(char, replacement)
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
-    if not slug:
-        slug = "club-" + hashlib.md5(name.encode("utf-8")).hexdigest()[:8]
-    return slug
 
 
 def _to_png(data: bytes, size: int) -> bytes:
@@ -51,32 +33,26 @@ def _check_size(data: bytes) -> None:
 
 
 class ClubLogos:
+    """Loga zapisane jako ``<id klubu>.png`` albo ``<id klubu>.svg``."""
+
     def __init__(self, directory: Path):
         self.directory = Path(directory)
 
-    def find(self, club: str) -> Path | None:
-        slug = slugify(club)
-        for extension in (".png", ".svg"):
-            path = self.directory / f"{slug}{extension}"
-            if path.exists():
-                return path
-        return None
+    def _paths(self, club_id: int) -> list[Path]:
+        return [self.directory / f"{int(club_id)}{ext}" for ext in (".png", ".svg")]
 
-    def find_by_slug(self, slug: str) -> Path | None:
-        if slug != slugify(slug):
-            return None
-        return self.find(slug)
+    def find(self, club_id: int) -> Path | None:
+        return next((p for p in self._paths(club_id) if p.exists()), None)
 
-    def delete(self, club: str) -> bool:
+    def delete(self, club_id: int) -> bool:
         removed = False
-        for extension in (".png", ".svg"):
-            path = self.directory / f"{slugify(club)}{extension}"
+        for path in self._paths(club_id):
             if path.exists():
                 path.unlink()
                 removed = True
         return removed
 
-    def save(self, club: str, data: bytes, filename: str) -> None:
+    def save(self, club_id: int, data: bytes, filename: str) -> None:
         _check_size(data)
         extension = Path(filename or "").suffix.lower()
         if extension not in LOGO_EXTENSIONS:
@@ -91,17 +67,17 @@ class ClubLogos:
         else:
             target, content = ".png", _to_png(data, LOGO_SIZE)
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.delete(club)
-        (self.directory / f"{slugify(club)}{target}").write_bytes(content)
+        self.delete(club_id)
+        (self.directory / f"{int(club_id)}{target}").write_bytes(content)
 
-    def url(self, club) -> str | None:
+    def url(self, club_id) -> str | None:
         """Adres logo z wersją pliku (odświeżenie po podmianie) albo None."""
-        if not club:
+        if club_id is None:
             return None
-        path = self.find(club)
+        path = self.find(club_id)
         if path is None:
             return None
-        return f"/media/clubs/{slugify(club)}?v={path.stat().st_mtime_ns}"
+        return f"/media/clubs/{int(club_id)}?v={path.stat().st_mtime_ns}"
 
 
 class PlayerPhotos:

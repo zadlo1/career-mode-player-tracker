@@ -227,10 +227,10 @@ COUNTRIES: dict[str, str] = {
 NAME_TO_CODE: dict[str, str] = {name.lower(): code for code, name in COUNTRIES.items()}
 NAME_TO_CODE.update({"usa": "US"})
 
-_PL_SORT = str.maketrans("ąćęłńóśźż", "acelnoszz")
+PL_SORT = str.maketrans("ąćęłńóśźż", "acelnoszz")
 
 CODES: list[str] = sorted(
-    COUNTRIES, key=lambda code: COUNTRIES[code].lower().translate(_PL_SORT)
+    COUNTRIES, key=lambda code: COUNTRIES[code].lower().translate(PL_SORT)
 )
 
 

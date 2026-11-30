@@ -9,9 +9,11 @@ from careertracker.domain.seasons import is_valid_season, next_season
 STATUS_ACTIVE = "active"
 STATUS_LEFT = "left"
 STATUS_RETIRED = "retired"
+STATUS_LOAN = "loan"
 STATUS_SKIP = "skip"
 STATUSES = {
     STATUS_ACTIVE: "W kadrze",
+    STATUS_LOAN: "Wypożyczony",
     STATUS_LEFT: "Odszedł",
     STATUS_RETIRED: "Emerytura",
     STATUS_SKIP: "Pomiń",
@@ -28,7 +30,7 @@ class StartRow:
     ovr: int | None
     value: str
     note: str
-    left_to: str = ""
+    left_to_club_id: int | None = None
 
 
 @dataclass
@@ -42,12 +44,6 @@ class StartTable:
     @property
     def suggested_label(self) -> str:
         return next_season(self.career_latest) if self.career_latest else ""
-
-
-def careers(players: list[dict]) -> list[tuple[int, str]]:
-    """Kariery (gra, klub): najnowsza gra na górze."""
-    pairs = {(p["game"], p["managed_club"]) for p in players}
-    return sorted(pairs, key=lambda c: (-c[0], c[1].lower()))
 
 
 def _sort_key(position: str, name: str):
@@ -118,11 +114,12 @@ def _field(form: dict, name: str, player_id: int) -> str:
     return str(form.get(f"{name}_{player_id}") or "").strip()
 
 
-def process_start_form(form: dict, table: StartTable):
+def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
     """Sprawdza formularz i zwraca (nowe_sezony, zmiany_statusu, błędy).
 
-    nowe_sezony: krotki (id, sezon, pozycja, wiek, OVR, wartość)
-    zmiany_statusu: krotki (id, status, dokąd, sezon odejścia)
+    nowe_sezony: krotki (id, sezon, pozycja, wiek, OVR, wartość); klub to klub kariery
+    zmiany_statusu: krotki (id, status, id klubu docelowego, sezon odejścia);
+    status "loan" to wypożyczenie na nowy sezon (bez sezonu z wynikami)
     """
     errors, new_seasons, status_updates = [], [], []
     label = str(form.get("label") or "").strip()
@@ -142,11 +139,18 @@ def process_start_form(form: dict, table: StartTable):
         if status == STATUS_SKIP:
             continue
 
-        if status in (STATUS_LEFT, STATUS_RETIRED):
+        if status in (STATUS_LEFT, STATUS_RETIRED, STATUS_LOAN):
             last = table.last_by_player.get(pid)
             left_season = (next_season(last) if last else "") or label
-            left_to = _field(form, "left_to", pid) if status == STATUS_LEFT else ""
-            status_updates.append((pid, status, left_to or None, left_season))
+            if status == STATUS_LOAN:
+                left_season = label
+            left_to = _field(form, "left_to", pid) if status != STATUS_RETIRED else ""
+            if left_to and (not left_to.isdigit() or int(left_to) not in clubs):
+                errors.append(f"{name}: wybierz klub docelowy z listy.")
+                continue
+            status_updates.append(
+                (pid, status, int(left_to) if left_to else None, left_season)
+            )
             continue
 
         age_text, ovr_text = _field(form, "age", pid), _field(form, "ovr", pid)

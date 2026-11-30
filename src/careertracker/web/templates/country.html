@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, club, player_name, ovr %}
+{% set active = "countries" %}
+{% block title %}{{ country.name }} · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<p><a href="/countries" class="back">← Państwa</a></p>
+<h1>{{ flag(country.code) }}{{ country.name }}</h1>
+
+<div class="grid2 cards">
+  <section class="card">
+    <h2>Rozgrywki</h2>
+    {% if competitions %}
+    <ul class="link-list">
+      {% for c in competitions %}<li><a href="/competitions/{{ c.id }}">{{ c.name }}</a> <span class="muted small">{{ types[c.type] }}{% if c.tier %}, poziom {{ c.tier }}{% endif %}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">Brak. <a href="/competitions">Dodaj ligę lub puchar</a>.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Kluby</h2>
+    {% if clubs %}
+    <ul class="link-list">{% for k in clubs %}<li>{{ club(k.id, k.name, logo_url) }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Brak. <a href="/clubs">Dodaj klub</a>.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Zawodnicy z tego kraju</h2>
+  {% if players %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Zawodnik</th><th class="num">Max OVR</th><th>Kariera</th></tr></thead>
+    <tbody>{% for p in players %}<tr><td class="name">{{ player_name(p) }}</td><td class="num">{{ ovr(p.max_ovr) }}</td><td><a class="plain" href="/careers/{{ p.career_id }}">FC {{ p.game }} · {{ p.manager_name }}</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Brak zawodników.</p>{% endif %}
+</section>
+{% endblock %}

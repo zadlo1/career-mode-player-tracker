@@ -14,9 +14,9 @@ HEADERS = {
 }
 
 
-@router.get("/clubs/{slug}")
-def club_logo(slug: str, logos_: Logos):
-    path = logos_.find_by_slug(slug)
+@router.get("/clubs/{club_id}")
+def club_logo(club_id: int, logos_: Logos):
+    path = logos_.find(club_id)
     if path is None:
         raise HTTPException(404)
     media_type = "image/svg+xml" if path.suffix == ".svg" else "image/png"

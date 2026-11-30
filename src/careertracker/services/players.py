@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 
 from careertracker.db.repository import PlayerData, SeasonData
-from careertracker.domain.countries import COUNTRIES
 from careertracker.domain.money import format_plain_money, parse_money
 from careertracker.domain.positions import POSITIONS
 from careertracker.domain.seasons import is_valid_season, next_season
+from careertracker.services.catalog import optional_id, required_id
 
 SORT_OPTIONS = {
     "max_ovr": "Max OVR",
@@ -37,8 +37,9 @@ MONEY_ERROR = "Wartość wpisz samymi cyframi, np. 3.000.000 lub 4000000."
 @dataclass
 class PlayerFilters:
     search: str = ""
-    game: int | None = None
-    club: str = ""
+    career_id: int | None = None
+    nationality_id: int | None = None
+    origin_club_id: int | None = None
     favorites: bool = False
     type: str = ""
     status: str = ""
@@ -56,9 +57,11 @@ def filter_players(players: list[dict], f: PlayerFilters) -> list[dict]:
             and query not in p["name"].lower()
         ):
             continue
-        if f.game is not None and p["game"] != f.game:
+        if f.career_id is not None and p["career_id"] != f.career_id:
             continue
-        if f.club and p["managed_club"] != f.club:
+        if f.nationality_id is not None and p["nationality_id"] != f.nationality_id:
+            continue
+        if f.origin_club_id is not None and p["origin_club_id"] != f.origin_club_id:
             continue
         if f.favorites and not p["is_favorite"]:
             continue
@@ -97,7 +100,7 @@ def status_text(player: dict) -> str:
         return "zakończył karierę" + (f" ({season})" if season else "")
     if status == "left":
         text = "odszedł"
-        destination = (player.get("left_to") or "").strip()
+        destination = (player.get("left_to_club") or "").strip()
         if destination:
             text += f" do {destination}"
         return text + (f" ({season})" if season else "")
@@ -158,40 +161,50 @@ def _int(form: dict, key: str, label: str, low: int, high: int, errors: list):
     return value
 
 
-def parse_player_form(form: dict) -> tuple[PlayerData | None, list[str]]:
+@dataclass
+class Choices:
+    """Dozwolone id z list wyboru (państwa, kluby, kariery)."""
+
+    countries: set
+    clubs: set
+    careers: set = None
+
+
+def parse_player_form(
+    form: dict, choices: Choices
+) -> tuple[PlayerData | None, list[str]]:
     errors = []
     name = _text(form, "name")
-    game = _text(form, "game")
-    club = _text(form, "managed_club")
     position = _text(form, "position").upper()
-    nationality = _text(form, "nationality").upper()
-    if not name or not game or not club:
-        errors.append("Imię i nazwisko, numer gry oraz klub są wymagane.")
-    elif not game.isdigit():
-        errors.append("Numer gry - wpisz samą liczbę, np. 26.")
+    if not name:
+        errors.append("Imię i nazwisko jest wymagane.")
+    career_id = required_id(form, "career_id", choices.careers, "Kariera", errors)
     if position not in POSITIONS:
         errors.append("Wybierz pozycję z listy.")
-    if nationality and nationality not in COUNTRIES:
-        errors.append("Wybierz narodowość z listy.")
+    nationality = optional_id(
+        form, "nationality_id", choices.countries, "Narodowość", errors
+    )
+    origin = optional_id(
+        form, "origin_club_id", choices.clubs, "Klub początkowy", errors
+    )
     if errors:
         return None, errors
     return (
         PlayerData(
+            career_id=career_id,
             name=name,
             display_name=_text(form, "display_name") or None,
             position=position,
-            nationality=nationality or None,
-            game=int(game),
-            managed_club=club,
-            original_club=_text(form, "original_club") or None,
+            nationality_id=nationality,
+            origin_club_id=origin,
             is_generated=bool(form.get("is_generated")),
         ),
         [],
     )
 
 
-def parse_status_form(form: dict) -> tuple[tuple | None, list[str]]:
-    """Zwraca (status, dokąd, sezon odejścia) z formularza edycji zawodnika."""
+def parse_status_form(form: dict, clubs: set) -> tuple[tuple | None, list[str]]:
+    """Zwraca (status, id klubu docelowego, sezon odejścia) z formularza zawodnika."""
     status = _text(form, "squad_status")
     if status not in SQUAD_STATUSES:
         return None, ["Nieznany status w klubie."]
@@ -200,8 +213,11 @@ def parse_status_form(form: dict) -> tuple[tuple | None, list[str]]:
     left_season = _text(form, "left_season")
     if left_season and not is_valid_season(left_season):
         return None, [SEASON_ERROR.replace("Sezon", "Sezon odejścia", 1)]
-    left_to = _text(form, "left_to") if status == "left" else ""
-    return (status, left_to or None, left_season or None), []
+    errors = []
+    left_to = optional_id(form, "left_to_club_id", clubs, "Klub docelowy", errors)
+    if errors:
+        return None, errors
+    return (status, left_to if status == "left" else None, left_season or None), []
 
 
 def parse_season_form(

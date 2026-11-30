@@ -300,6 +300,33 @@ td.num .pos { margin-left: 0; }
 .steps { margin: 0; padding-left: 20px; }
 .steps li + li { margin-top: 8px; }
 
+/* ---------- słowniki i kariery ---------- */
+
+a.plain { text-decoration: none; }
+a.plain:hover { text-decoration: underline; }
+.hint { margin: 0; font-size: 12px; color: var(--muted); }
+.cards { gap: 16px; }
+.cards > .card { margin-bottom: 16px; }
+.link-list { list-style: none; margin: 0; padding: 0; }
+.link-list li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.link-list li:last-child { border-bottom: 0; }
+.table.compact-wide { max-width: 760px; }
+.logo-photo { object-fit: contain; padding: 8px; background: var(--hover); }
+.wdl b { font-weight: 600; }
+.wdl .w { color: var(--chart-ovr); }
+.wdl .l { color: var(--danger); }
+.season-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.season-head h2 { margin: 0; }
+.table.results { table-layout: fixed; min-width: 560px; }
+.table.results th:nth-child(1) { width: 34%; }
+.table.results th:nth-child(2) { width: 26%; }
+.table.results th:nth-child(5) { width: 80px; }
+.tag-gold { color: #a16207; border-color: #eab308; background: rgba(234, 179, 8, 0.12); font-size: 11px; }
+.trophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.trophy { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 10px; background: var(--hover); }
+.trophy-count { font-size: 18px; font-weight: 700; }
+details > summary.small { cursor: pointer; margin-top: 12px; color: var(--muted); }
+
 .status { min-height: 1.5em; margin: 12px 0 0; font-weight: 600; }
 
 code {

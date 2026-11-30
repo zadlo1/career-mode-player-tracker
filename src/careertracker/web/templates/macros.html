@@ -8,12 +8,20 @@
 {% if position %}<span class="pos" style="background:{{ position | position_color }}">{{ position }}</span>{% else %}<span class="muted">-</span>{% endif %}
 {%- endmacro %}
 
-{% macro nationality(code) -%}
-{% if code %}{% set flag = code | flag_url %}{% if flag %}<img class="flag" src="{{ flag }}" alt="">{% endif %}{{ code | country_name }}{% endif %}
+{% macro flag(code) -%}
+{% set url = code | flag_url %}{% if url %}<img class="flag" src="{{ url }}" alt="">{% endif %}
 {%- endmacro %}
 
-{% macro club(name, logo_url, big=False) -%}
-{% if name %}{% set logo = logo_url(name) %}{% if logo %}<img class="logo{% if big %} logo-big{% endif %}" src="{{ logo }}" alt="">{% endif %}{{ name }}{% else %}<span class="muted">-</span>{% endif %}
+{% macro country(id, name, code, link=True) -%}
+{% if name %}{{ flag(code) }}{% if link %}<a class="plain" href="/countries/{{ id }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro nationality(p) -%}
+{{ country(p.nationality_id, p.nationality_name, p.nationality_code) }}
+{%- endmacro %}
+
+{% macro club(id, name, logo_url, big=False, link=True) -%}
+{% if name %}{% set logo = logo_url(id) %}{% if logo %}<img class="logo{% if big %} logo-big{% endif %}" src="{{ logo }}" alt="">{% endif %}{% if link %}<a class="plain" href="/clubs/{{ id }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% else %}<span class="muted">-</span>{% endif %}
 {%- endmacro %}
 
 {% macro player_name(p, link=True) -%}
@@ -32,34 +40,55 @@
 <select name="{{ name }}"{% if id %} id="{{ id }}"{% endif %}{% if required %} required{% endif %}>
   {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
   {% for value, label in options %}
-  <option value="{{ value }}"{% if value|string == selected|string %} selected{% endif %}>{{ label }}</option>
+  <option value="{{ value }}"{% if selected is not none and value|string == selected|string %} selected{% endif %}>{{ label }}</option>
   {% endfor %}
 </select>
 {%- endmacro %}
 
-{% macro datalist(id, items) -%}
-<datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}">{% endfor %}</datalist>
+{% macro country_select(name, countries, selected, placeholder="Wybierz państwo", required=False) -%}
+{{ select(name, countries | options("id", "name"), selected, placeholder, required) }}
 {%- endmacro %}
 
-{% macro player_fields(f, games, clubs, all_clubs, prefix) %}
+{% macro club_select(name, clubs, selected, placeholder="Wybierz klub", required=False) -%}
+<select name="{{ name }}"{% if required %} required{% endif %}>
+  {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
+  {% for c in clubs %}
+  <option value="{{ c.id }}"{% if selected is not none and c.id|string == selected|string %} selected{% endif %}>{{ c.name }} ({{ c.country_name }})</option>
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro competition_select(name, competitions, types, selected, placeholder="Wybierz rozgrywki", only=None) -%}
+<select name="{{ name }}" required>
+  {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
+  {% for type, label in types.items() if not only or type in only %}
+  {% set items = competitions | selectattr("type", "equalto", type) | list %}
+  {% if items %}
+  <optgroup label="{{ label }}">
+    {% for c in items %}
+    <option value="{{ c.id }}" data-type="{{ c.type }}"{% if selected is not none and c.id|string == selected|string %} selected{% endif %}>{{ c.name }}{% if c.country_name %} ({{ c.country_name }}){% endif %}</option>
+    {% endfor %}
+  </optgroup>
+  {% endif %}
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro missing(what, href) -%}
+<p class="hint">Brakuje {{ what }} na liście? <a href="{{ href }}">Dodaj</a>.</p>
+{%- endmacro %}
+
+{% macro player_fields(f, career_options, countries, clubs) %}
 <div class="grid2">
   <label>Imię i nazwisko (pełne)<input name="name" value="{{ f.name or '' }}" required></label>
   <label>Wyświetlana nazwa (opcjonalnie)<input name="display_name" value="{{ f.display_name or '' }}"></label>
-  <label>Pozycja{% if prefix == "edit" %} początkowa{% endif %}
-    {{ select("position", POSITIONS | zip_self, f.position or "GK", required=True) }}
-  </label>
-  <label>Narodowość
-    <select name="nationality">
-      <option value="">Wybierz kraj</option>
-      {% for code in COUNTRY_CODES %}<option value="{{ code }}"{% if code == f.nationality %} selected{% endif %}>{{ code | country_name }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Numer gry (np. 26)<input name="game" value="{{ f.game or '' }}" list="{{ prefix }}-games" inputmode="numeric" required></label>
-  <label>Klub, którym prowadzę karierę<input name="managed_club" value="{{ f.managed_club or '' }}" list="{{ prefix }}-clubs" required></label>
+  <label>Kariera{{ select("career_id", career_options, f.career_id, placeholder="Wybierz karierę", required=True) }}</label>
+  <label>Pozycja{% if f.id is defined %} początkowa{% endif %}{{ select("position", POSITIONS | zip_self, f.position or "GK", required=True) }}</label>
+  <label>Narodowość{{ country_select("nationality_id", countries, f.nationality_id, "Wybierz kraj") }}</label>
+  <label>Klub, z którego przyszedł (opcjonalnie){{ club_select("origin_club_id", clubs, f.origin_club_id, "Brak / wychowanek") }}</label>
 </div>
-<label>Klub początkowy zawodnika (opcjonalnie)<input name="original_club" value="{{ f.original_club or '' }}" list="{{ prefix }}-all-clubs"></label>
 <label class="check"><input type="checkbox" name="is_generated" value="1"{% if f.is_generated %} checked{% endif %}> Zawodnik wygenerowany przez grę (nie istnieje naprawdę, np. junior z akademii)</label>
-{{ datalist(prefix ~ "-games", games) }}{{ datalist(prefix ~ "-clubs", clubs) }}{{ datalist(prefix ~ "-all-clubs", all_clubs) }}
+{{ missing("klubu", "/clubs#add-club") }}
 {% endmacro %}
 
 {% macro season_fields(f, positions, goals_label) %}
@@ -77,3 +106,11 @@
   <label>Asysty<input name="assists" type="number" min="0" value="{{ f.assists or 0 }}"></label>
 </div>
 {% endmacro %}
+
+{% macro wdl(r) -%}
+{% if r.wins is not none or r.draws is not none or r.losses is not none %}<span class="wdl"><b class="w">{{ r.wins if r.wins is not none else "-" }}</b>-<b class="d">{{ r.draws if r.draws is not none else "-" }}</b>-<b class="l">{{ r.losses if r.losses is not none else "-" }}</b></span>{% else %}<span class="muted">-</span>{% endif %}
+{%- endmacro %}
+
+{% macro goals(r) -%}
+{% if r.goals_for is not none or r.goals_against is not none %}{{ r.goals_for if r.goals_for is not none else "-" }}:{{ r.goals_against if r.goals_against is not none else "-" }}{% else %}<span class="muted">-</span>{% endif %}
+{%- endmacro %}

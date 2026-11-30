@@ -13,7 +13,8 @@ class Settings:
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "career.db"
+        # Inna nazwa niż w wersji Streamlit (career.db), bo schemat jest inny.
+        return self.data_dir / "careertracker.db"
 
     @property
     def club_logos_dir(self) -> Path:

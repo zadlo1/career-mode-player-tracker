@@ -1,18 +1,37 @@
 import io
 import re
 
+import pytest
 from PIL import Image
 
 import careertracker
 
-PLAYER = {
-    "name": "Jan Kowalski",
-    "position": "ST",
-    "nationality": "PL",
-    "game": "26",
-    "managed_club": "Lech",
-    "original_club": "Wisła",
-}
+
+def png() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (300, 300), "blue").save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def flash(response) -> str:
+    return " ".join(
+        re.findall(r'class="(?:flash|errors)"[^>]*>(.*?)</div>', response.text, re.S)
+    )
+
+
+@pytest.fixture
+def setup(client, world):
+    """Dane z fixture world (Polska, ligi, Lech, Wisła, kariera) plus zawodnik."""
+    data = {
+        "name": "Jan Kowalski",
+        "position": "ST",
+        "career_id": world["career"],
+        "nationality_id": world["pl"],
+        "origin_club_id": world["wisla"],
+    }
+    response = client.post("/players", data=data, follow_redirects=False)
+    assert response.status_code == 303, flash(response)
+    return world | {"player_url": response.headers["location"], "player_form": data}
 
 
 def season_form(label, age, ovr, value="", **extra):
@@ -25,254 +44,367 @@ def season_form(label, age, ovr, value="", **extra):
     } | extra
 
 
-def add_player(client, **changes) -> str:
-    response = client.post("/players", data=PLAYER | changes, follow_redirects=False)
-    assert response.status_code == 303
-    return response.headers["location"]
-
-
-def png() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (300, 300), "blue").save(buffer, "PNG")
-    return buffer.getvalue()
-
-
 # ---------- podstawy ----------
 
+PAGES = [
+    "/",
+    "/careers",
+    "/season-update",
+    "/rankings",
+    "/clubs",
+    "/competitions",
+    "/countries",
+    "/countries?show=all",
+    "/potential",
+]
 
-def test_pages_render_on_empty_database(client):
-    for path in ["/", "/rankings", "/season-update", "/clubs", "/potential"]:
-        response = client.get(path)
-        assert response.status_code == 200, path
-        assert f"v{careertracker.__version__}" in response.text
-    assert "Baza jest jeszcze pusta" in client.get("/").text
+
+@pytest.mark.parametrize("path", PAGES)
+def test_pages_render_on_empty_database(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert f"v{careertracker.__version__}" in response.text
 
 
-def test_htmx_and_css_are_served_locally(client):
-    html = client.get("/").text
-    assert "/static/htmx.min.js" in html and "/static/app.css" in html
+def test_empty_database_guides_to_creating_a_career(client):
+    assert 'href="/careers"' in client.get("/").text
+    assert "dodaj klub" in client.get("/careers").text.lower()
+
+
+def test_static_files_status_and_health(client):
     assert "htmx" in client.get("/static/htmx.min.js").text[:200]
-    assert client.get("/static/app.css").status_code == 200
-
-
-def test_status_fragment_and_health(client):
-    response = client.get("/status")
-    assert "Aplikacja działa" in response.text and "<html" not in response.text
-    assert re.search(r"\d\d:\d\d:\d\d", response.text)
-    assert client.get("/health").json() == {
-        "status": "ok",
-        "version": careertracker.__version__,
-    }
+    assert "Aplikacja działa" in client.get("/status").text
+    assert client.get("/health").json()["status"] == "ok"
 
 
 def test_unknown_pages_return_404(client):
-    assert client.get("/nie-ma-takiej-strony").status_code == 404
-    assert client.get("/players/999").status_code == 404
-    assert client.get("/media/players/1").status_code == 404
-    assert client.get("/media/clubs/brak").status_code == 404
-
-
-def test_database_file_lives_in_data_dir(client, settings):
-    client.get("/")
-    assert settings.db_path.exists()
-
-
-# ---------- zawodnicy i sezony ----------
-
-
-def test_add_player_redirects_with_message(client):
-    url = add_player(client)
-    page = client.get(url)
-    assert "Dodano: Jan Kowalski" in page.text
-    assert "Dodano" not in client.get(url).text  # komunikat jest jednorazowy
-
-
-def test_add_player_validation_keeps_form(client):
-    response = client.post("/players", data=PLAYER | {"game": "FC26"})
-    assert response.status_code == 422
-    assert "samą liczbę" in response.text
-    assert 'value="Jan Kowalski"' in response.text
-
-
-def test_players_table_partial_filters(client):
-    add_player(client)
-    add_player(client, name="Adam Nowak", position="CB")
-    html = client.get("/players/table?search=nowak").text
-    assert "Adam Nowak" in html and "Jan Kowalski" not in html and "<html" not in html
-    assert "Zawodników w widoku: 1 z 2" in html
-
-
-def test_seasons_and_potential_estimate(client):
-    url = add_player(client)
-    for label, age, ovr, value in [
-        ("2026/27", 18, 62, "800.000"),
-        ("2027/28", 19, 68, "2 500 000"),
+    for path in [
+        "/nie-ma",
+        "/players/9",
+        "/clubs/9",
+        "/careers/9",
+        "/competitions/9",
+        "/countries/99999",
+        "/media/clubs/9",
+        "/media/players/9",
     ]:
-        response = client.post(
-            f"{url}/seasons",
-            data=season_form(label, age, ovr, value),
-            follow_redirects=False,
-        )
-        assert response.status_code == 303
-    page = client.get(url).text
-    assert "2.500.000 €" in page
-    assert "Szacowany potencjał" in page
-    assert page.count('class="chart"') == 2
-    assert "samym wzorem z gry" in page
+        assert client.get(path).status_code == 404, path
 
 
-def test_duplicate_season_is_reported(client):
-    url = add_player(client)
-    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
-    response = client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
-    assert response.status_code == 422
-    assert "ma już zapisany sezon 2026/27" in response.text
+# ---------- słowniki ----------
 
 
-def test_goalkeeper_cannot_get_outfield_season(client):
-    url = add_player(client, position="GK")
-    response = client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
-    assert response.status_code == 422
-
-
-def test_edit_and_delete_season(client):
-    url = add_player(client)
-    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
-    sid = re.search(r"\?season=(\d+)", client.get(url).text).group(1)
+def test_competitions_crud(client, world):
     response = client.post(
-        f"{url}/seasons/{sid}",
-        data=season_form("2026/27", 18, 64),
+        "/competitions",
+        data={"name": "Superpuchar", "type": "cup", "country_id": world["pl"]},
         follow_redirects=False,
     )
-    assert response.status_code == 303
-    assert client.post(f"{url}/seasons/{sid}/delete", data={}).status_code == 422
-    client.post(f"{url}/seasons/{sid}/delete", data={"confirm": "1"})
-    assert "nie ma jeszcze żadnych sezonów" in client.get(url).text
-    assert (
-        client.post(f"{url}/seasons/999/delete", data={"confirm": "1"}).status_code
-        == 404
+    url = response.headers["location"]
+    assert "Superpuchar" in client.get(url).text
+    no_country = client.post("/competitions", data={"name": "FA Cup", "type": "cup"})
+    assert no_country.status_code == 422
+    duplicate = client.post(
+        "/competitions",
+        data={"name": "Puchar Polski", "type": "cup", "country_id": world["pl"]},
     )
-
-
-def test_edit_player_status_and_delete(client):
-    url = add_player(client)
-    data = PLAYER | {
-        "display_name": "Kowal",
-        "squad_status": "left",
-        "left_to": "Legia",
-        "left_season": "2030/31",
-    }
-    assert client.post(url, data=data, follow_redirects=False).status_code == 303
-    assert "odszedł do Legia (2030/31)" in client.get("/?status=left").text
-    assert "Kowal" not in client.get("/?status=active").text
-    assert client.post(url, data=data | {"left_season": "30"}).status_code == 422
-
-    assert client.post(f"{url}/delete", data={}).status_code == 422
-    response = client.post(
-        f"{url}/delete", data={"confirm": "1"}, follow_redirects=False
-    )
-    assert response.headers["location"] == "/"
+    assert duplicate.status_code == 422 and "już są w bazie" in duplicate.text
+    page = client.get("/competitions").text
+    assert "Puchar krajowy" in page and "Rozgrywki kontynentalne" in page
+    client.post(f"{url}/delete", data={"confirm": "1"})
     assert client.get(url).status_code == 404
 
 
-def test_favorite_toggle_returns_button_for_htmx(client):
-    url = add_player(client)
+def test_league_page_shows_clubs_by_season(client, world):
+    client.post(
+        f"/clubs/{world['wisla']}/leagues",
+        data={"league_id": world["first_league"], "from_season": "2026/27"},
+    )
+    client.post(
+        f"/clubs/{world['wisla']}/leagues",
+        data={"league_id": world["ekstraklasa"], "from_season": "2028/29"},
+    )
+    league = f"/competitions/{world['ekstraklasa']}"
+    assert (
+        "Wisła Kraków"
+        not in client.get(f"{league}?season=2026/27").text.split("Grały")[0]
+    )
+    assert "Wisła Kraków" in client.get(f"{league}?season=2028/29").text
+    club_page = client.get(f"/clubs/{world['wisla']}").text
+    assert "I liga" in club_page and "nadal" in club_page
+
+
+def test_add_club_with_initial_league(client, world):
+    response = client.post(
+        "/clubs",
+        data={
+            "name": "Legia Warszawa",
+            "country_id": world["pl"],
+            "league_id": world["ekstraklasa"],
+            "from_season": "2026/27",
+        },
+        follow_redirects=False,
+    )
+    page = client.get(response.headers["location"]).text
+    assert "Legia Warszawa" in page and "Ekstraklasa" in page
+    duplicate = client.post(
+        "/clubs", data={"name": "Legia Warszawa", "country_id": world["pl"]}
+    )
+    assert duplicate.status_code == 422
+
+
+def test_club_in_career_cannot_be_deleted(client, world):
+    response = client.post(f"/clubs/{world['lech']}/delete", data={"confirm": "1"})
+    assert response.status_code == 422 and "prowadziłeś" in response.text
+    client.post(f"/clubs/{world['wisla']}/delete", data={"confirm": "1"})
+    assert client.get(f"/clubs/{world['wisla']}").status_code == 404
+
+
+def test_club_logo(client, world):
+    url = f"/clubs/{world['lech']}"
+    client.post(f"{url}/logo", files={"logo": ("l.png", png(), "image/png")})
+    logo = re.search(r'src="(/media/clubs/[^"]+)"', client.get(url).text).group(1)
+    assert client.get(logo).headers["content-type"] == "image/png"
+    assert (
+        client.post(
+            f"{url}/logo", files={"logo": ("l.gif", b"x", "image/gif")}
+        ).status_code
+        == 422
+    )
+    client.post(f"{url}/logo/delete")
+    assert "/media/clubs/" not in client.get(url).text
+
+
+def test_country_page(client, setup):
+    page = client.get(f"/countries/{setup['pl']}").text
+    assert "Ekstraklasa" in page and "Lech Poznań" in page and "Jan Kowalski" in page
+    used = client.get("/countries").text
+    assert "Polska" in used and "Albania" not in used
+
+
+# ---------- kariery ----------
+
+
+def test_create_career_and_change_club(client, world):
+    response = client.post(
+        "/careers",
+        data={
+            "manager_name": "Anna Menedżer",
+            "manager_nationality_id": world["eng"],
+            "game": "25",
+            "club_id": world["wisla"],
+            "from_season": "2024/25",
+        },
+        follow_redirects=False,
+    )
+    url = response.headers["location"]
+    response = client.post(
+        f"{url}/clubs", data={"club_id": world["lech"], "from_season": "2026/27"}
+    )
+    assert "prowadzi Lech Poznań" in flash(response)
+    careers = client.get("/careers").text
+    assert "Anna Menedżer" in careers and "od 2026/27" in careers
+    missing_club = client.post("/careers", data={"manager_name": "X", "game": "26"})
+    assert missing_club.status_code == 422
+
+
+def test_results_trophies_and_auto_league_history(client, world):
+    url = f"/careers/{world['career']}"
+    league = client.post(
+        f"{url}/results",
+        data={
+            "season": "2027/28",
+            "competition_id": world["first_league"],
+            "league_position": "1",
+            "wins": "20",
+            "draws": "5",
+            "losses": "5",
+            "goals_for": "60",
+            "goals_against": "25",
+        },
+    )
+    assert "1. miejsce" in flash(league)
+    client.post(
+        f"{url}/results",
+        data={"season": "2027/28", "competition_id": world["cup"], "stage": "winner"},
+    )
+    client.post(
+        f"{url}/results",
+        data={"season": "2027/28", "competition_id": world["ucl"], "stage": "sf"},
+    )
+    page = client.get(url).text
+    assert "Gablota trofeów" in page
+    assert (
+        page.count("🏆 × 1") == 2
+    )  # I liga i Puchar Polski; półfinał LM to nie trofeum
+    assert '<b class="w">20</b>' in page
+    # miejsce w I lidze dopisało ligę klubu od tego sezonu (spadek Lecha)
+    assert "I liga" in client.get(f"/clubs/{world['lech']}").text
+    assert "2027/28" in client.get(f"/competitions/{world['first_league']}").text
+    # bez klubu w sezonie przed karierą nie da się zapisać wyniku
+    early = client.post(
+        f"{url}/results",
+        data={"season": "2020/21", "competition_id": world["cup"], "stage": "final"},
+    )
+    assert early.status_code == 422
+
+
+def test_result_with_same_competition_and_season_is_replaced(client, world):
+    url = f"/careers/{world['career']}"
+    for position in ("4", "2"):
+        client.post(
+            f"{url}/results",
+            data={
+                "season": "2026/27",
+                "competition_id": world["ekstraklasa"],
+                "league_position": position,
+            },
+        )
+    page = client.get(url).text
+    assert "2. miejsce" in page and "4. miejsce" not in page
+
+
+def test_delete_career(client, setup):
+    url = f"/careers/{setup['career']}"
+    assert client.post(f"{url}/delete", data={}).status_code == 422
+    client.post(f"{url}/delete", data={"confirm": "1"})
+    assert client.get(setup["player_url"]).status_code == 404
+
+
+# ---------- zawodnicy ----------
+
+
+def test_player_page_shows_career_club_and_league(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000"))
+    client.post(f"{url}/seasons", data=season_form("2027/28", 19, 68, "2 500 000"))
+    page = client.get(url).text
+    assert "Lech Poznań" in page and "Ekstraklasa" in page
+    assert "przyszedł z" in page and "Wisła Kraków" in page
+    assert page.count('class="chart"') == 2
+    assert "Szacowany potencjał" in page
+
+
+def test_player_form_validation(client, setup):
+    response = client.post("/players", data=setup["player_form"] | {"career_id": "999"})
+    assert response.status_code == 422 and "Kariera" in response.text
+
+
+def test_players_table_filters(client, setup):
+    html = client.get(
+        f"/players/table?career={setup['career']}&country={setup['pl']}"
+    ).text
+    assert "Jan Kowalski" in html and "<html" not in html
+    assert "Brak zawodników" in client.get("/players/table?career=999").text
+    assert "Jan Kowalski" in client.get(f"/players/table?origin={setup['wisla']}").text
+
+
+def test_seasons_edit_and_duplicates(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
+    duplicate = client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
+    assert duplicate.status_code == 422
+    sid = re.search(r"\?season=(\d+)", client.get(url).text).group(1)
+    client.post(f"{url}/seasons/{sid}", data=season_form("2026/27", 18, 64))
+    assert client.post(f"{url}/seasons/{sid}/delete", data={}).status_code == 422
+    client.post(f"{url}/seasons/{sid}/delete", data={"confirm": "1"})
+    assert "nie ma jeszcze żadnych sezonów" in client.get(url).text
+
+
+def test_transfers(client, setup):
+    url = setup["player_url"]
+    response = client.post(
+        f"{url}/transfers",
+        data={
+            "season": "2027/28",
+            "kind": "loan",
+            "from_club_id": setup["lech"],
+            "to_club_id": setup["wisla"],
+        },
+    )
+    assert "wypożyczenie" in flash(response)
+    page = client.get(url).text
+    assert "Wypożyczenie" in page
+    tid = re.search(r"/transfers/(\d+)/delete", page).group(1)
+    bad = client.post(f"{url}/transfers", data={"season": "2027/28", "kind": "loan"})
+    assert bad.status_code == 422
+    client.post(f"{url}/transfers/{tid}/delete")
+    assert "Brak zapisanych transferów" in client.get(url).text
+
+
+def test_edit_player_status_with_destination_club(client, setup):
+    url = setup["player_url"]
+    data = setup["player_form"] | {
+        "squad_status": "left",
+        "left_to_club_id": setup["wisla"],
+        "left_season": "2030/31",
+    }
+    assert client.post(url, data=data, follow_redirects=False).status_code == 303
+    assert "odszedł do Wisła Kraków (2030/31)" in client.get("/?status=left").text
+
+
+def test_favorite_and_photo(client, setup):
+    url = setup["player_url"]
     response = client.post(f"{url}/favorite", headers={"HX-Request": "true"})
     assert "★ Ulubiony" in response.text and "<html" not in response.text
-    assert "★" in client.get("/players/table?fav=1").text
-
-
-def test_photo_upload_and_delete(client):
-    url = add_player(client)
-    response = client.post(
-        f"{url}/photo",
-        files={"photo": ("me.png", png(), "image/png")},
-        follow_redirects=False,
-    )
-    assert response.status_code == 303
+    client.post(f"{url}/photo", files={"photo": ("me.png", png(), "image/png")})
     photo = re.search(r'src="(/media/players/[^"]+)"', client.get(url).text).group(1)
-    assert client.get(photo).headers["content-type"] == "image/png"
-    bad = client.post(f"{url}/photo", files={"photo": ("me.gif", b"GIF", "image/gif")})
-    assert bad.status_code == 422
-    client.post(f"{url}/photo/delete")
-    assert "brak zdjęcia" in client.get(url).text
+    assert client.get(photo).status_code == 200
 
 
-def test_club_logo_upload(client):
-    add_player(client)
+# ---------- aktualizacja sezonu i rankingi ----------
+
+
+def test_season_update_with_loan(client, setup):
+    url = setup["player_url"]
+    pid = url.rsplit("/", 1)[1]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000"))
+    query = f"career={setup['career']}"
+    page = client.get(f"/season-update?{query}").text
+    assert 'value="2027/28"' in page and f'name="age_{pid}" value="19"' in page
+
+    loan = {
+        "label": "2027/28",
+        f"status_{pid}": "loan",
+        f"left_to_{pid}": setup["wisla"],
+    }
+    response = client.post(f"/season-update/start?{query}", data=loan)
+    assert "wypożyczenia: 1" in flash(response)
+    player_page = client.get(url).text
+    assert "Wypożyczenie" in player_page
+    # wciąż tylko sezon 2026/27 (jeden link "edytuj")
+    assert len(re.findall(r"\?season=\d+#edit-season", player_page)) == 1
+
+    start = {
+        "label": "2028/29",
+        f"status_{pid}": "active",
+        f"position_{pid}": "ST",
+        f"age_{pid}": "20",
+        f"ovr_{pid}": "70",
+    }
+    client.post(f"/season-update/start?{query}", data=start)
+    end = client.get(f"/season-update?{query}&mode=end").text
+    sid = re.search(r'name="matches_(\d+)"', end).group(1)
     response = client.post(
-        "/clubs/logo",
-        data={"club": "Wisła"},
-        files={"logo": ("l.png", png(), "image/png")},
-        follow_redirects=False,
+        f"/season-update/end?{query}&season=2028/29",
+        data={f"matches_{sid}": "30", f"goals_{sid}": "12"},
     )
-    assert response.status_code == 303
-    logo = re.search(r'src="(/media/clubs/[^"]+)"', client.get("/").text).group(1)
-    assert client.get(logo).status_code == 200
-    unknown = client.post(
-        "/clubs/logo",
-        data={"club": "Inny"},
-        files={"logo": ("l.png", png(), "image/png")},
-    )
-    assert unknown.status_code == 422
-    client.post("/clubs/logo/delete", data={"club": "Wisła"})
-    assert "/media/clubs/" not in client.get("/").text
+    assert "zmienione wiersze: 1" in flash(response)
 
 
-# ---------- rankingi i aktualizacja sezonu ----------
-
-
-def test_rankings_pages(client):
-    url = add_player(client)
+def test_rankings_filter_by_league_in_season(client, setup):
+    url = setup["player_url"]
     client.post(
         f"{url}/seasons", data=season_form("2026/27", 18, 62, matches=20, goals=9)
     )
-    page = client.get("/rankings").text
+    page = client.get(f"/rankings?league={setup['ekstraklasa']}").text
     assert "Strzelcy" in page and "Jan Kowalski" in page
-    partial = client.get("/rankings/results?mode=seasons&position=GK").text
-    assert "<html" not in partial and "Brak danych" in partial
+    other = client.get(f"/rankings/results?league={setup['first_league']}").text
+    assert "Brak danych" in other and "<html" not in other
+    by_club = client.get(f"/rankings/results?club={setup['lech']}&mode=seasons").text
+    assert "Jan Kowalski" in by_club
 
 
-def test_season_update_start_and_end(client):
-    url = add_player(client)
-    pid = url.rsplit("/", 1)[1]
-    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000"))
-
-    page = client.get("/season-update").text
-    assert 'value="2027/28"' in page and f'name="age_{pid}" value="19"' in page
-
-    start = {
-        "label": "2027/28",
-        f"status_{pid}": "active",
-        f"position_{pid}": "ST",
-        f"age_{pid}": "19",
-        f"ovr_{pid}": "66",
-        f"value_{pid}": "1.500.000",
-    }
-    response = client.post(
-        "/season-update/start?game=26&club=Lech", data=start, follow_redirects=False
-    )
-    assert response.status_code == 303
-    again = client.post("/season-update/start?game=26&club=Lech", data=start)
-    assert again.status_code == 422 and "ma już zapisany sezon" in again.text
-
-    end = client.get("/season-update?game=26&club=Lech&mode=end").text
-    sid = re.search(r'name="matches_(\d+)"', end).group(1)
-    response = client.post(
-        "/season-update/end?game=26&club=Lech&season=2027/28",
-        data={f"matches_{sid}": "30", f"goals_{sid}": "12", f"assists_{sid}": "3"},
-        follow_redirects=False,
-    )
-    assert response.status_code == 303
-    assert "zmienione wiersze: 1" in client.get(response.headers["location"]).text
-    assert ">12<" in client.get(url).text
-
-
-def test_potential_page_reports_database_knowledge(client):
-    url = add_player(client)
-    for i, (age, ovr) in enumerate([(24, 70), (25, 72), (26, 73)]):
-        label = f"{2026 + i}/{27 + i}"
-        client.post(f"{url}/seasons", data=season_form(label, age, ovr, "5.000.000"))
+def test_potential_page(client, setup):
     page = client.get("/potential").text
-    assert re.search(r"<strong>1</strong><span>zawodników", page)
-    assert "brak danych" in page  # pozycje bez sezonów
+    assert re.search(r"<strong>0</strong><span>zawodników", page)

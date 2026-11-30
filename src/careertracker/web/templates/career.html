@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, club, select, country_select, club_select, competition_select, errors as show_errors, wdl, goals %}
+{% set active = "careers" %}
+{% block title %}{{ career.manager_name }} · FC {{ career.game }} · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<p><a href="/careers" class="back">← Kariery</a></p>
+<section class="card player-head">
+  {% set logo = logo_url(career.club_id) %}
+  {% if logo %}<img class="photo logo-photo" src="{{ logo }}" alt="">{% endif %}
+  <div class="player-info">
+    <h1>{{ career.manager_name }}</h1>
+    <div class="sub">{% if career.manager_country %}{{ flag(career.manager_country_code) }}{{ career.manager_country }} · {% endif %}FC {{ career.game }}{% if career.name %} · {{ career.name }}{% endif %}</div>
+    <div class="club-line">{{ club(career.club_id, career.club_name, logo_url) }} <span class="muted small">od {{ career.club_since }}</span></div>
+    <div class="sub"><a href="/?career={{ career.id }}">Zawodnicy: {{ players_count }}</a> (w kadrze: {{ active_players }}) · <a href="/season-update?career={{ career.id }}">aktualizacja sezonu</a> · <a href="/rankings?career={{ career.id }}">rankingi</a></div>
+  </div>
+</section>
+
+{% if cabinet %}
+<section class="card">
+  <h2>Gablota trofeów</h2>
+  <div class="trophies">
+    {% for t in cabinet %}
+    <div class="trophy"><span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong>{{ t.name }}</strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<details class="card" id="add-result"{% if result_errors or not blocks %} open{% endif %}>
+  <summary>Zapisz wynik zespołu</summary>
+  <p class="muted small">Dla ligi wpisz miejsce w tabeli, dla pucharów i rozgrywek kontynentalnych osiągnięty etap. Bilans (zwycięstwa-remisy-porażki) i bramki są opcjonalne. Zapis tych samych rozgrywek w tym samym sezonie nadpisuje poprzedni wynik.</p>
+  {{ show_errors(result_errors) }}
+  {% set rf = result_form or {"season": suggested_season} %}
+  <form method="post" action="/careers/{{ career.id }}/results" class="form" id="result-form">
+    <div class="grid3">
+      <label>Sezon<input name="season" value="{{ rf.season or '' }}" placeholder="2026/27" required></label>
+      <label>Rozgrywki{{ competition_select("competition_id", competitions, types, rf.competition_id) }}</label>
+      <div class="grid2">
+        <label>Miejsce (liga)<input name="league_position" type="number" min="1" max="40" value="{{ rf.league_position or '' }}"></label>
+        <label>Etap (puchar){{ select("stage", stages.items(), rf.stage, placeholder="-") }}</label>
+      </div>
+    </div>
+    <div class="grid5">
+      <label>Zwycięstwa<input name="wins" type="number" min="0" value="{{ rf.wins or '' }}"></label>
+      <label>Remisy<input name="draws" type="number" min="0" value="{{ rf.draws or '' }}"></label>
+      <label>Porażki<input name="losses" type="number" min="0" value="{{ rf.losses or '' }}"></label>
+      <label>Bramki zdobyte<input name="goals_for" type="number" min="0" value="{{ rf.goals_for or '' }}"></label>
+      <label>Bramki stracone<input name="goals_against" type="number" min="0" value="{{ rf.goals_against or '' }}"></label>
+    </div>
+    <p class="hint">Brakuje rozgrywek (np. drugiego pucharu krajowego)? <a href="/competitions#add-competition">Dodaj</a>.</p>
+    <button class="btn" type="submit">Zapisz wynik</button>
+  </form>
+</details>
+
+{% for b in blocks %}
+<section class="card season-block" id="season-{{ b.season }}">
+  <div class="season-head">
+    <h2>{{ b.season }}</h2>
+    {% if b.club_id %}<span>{{ club(b.club_id, b.club_name, logo_url) }}</span>{% endif %}
+    {% for t in b.trophies %}<span class="tag tag-gold">🏆 {{ t.competition_name }}</span>{% endfor %}
+  </div>
+  {% if b.results %}
+  <div class="table-wrap"><table class="table results">
+    <thead><tr><th>Rozgrywki</th><th>Wynik</th><th class="num">Z-R-P</th><th class="num">Bramki</th><th></th></tr></thead>
+    <tbody>
+    {% for r in b.results %}
+    <tr>
+      <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ r.competition_name }}</a>{% if r.club_id != b.club_id %} <span class="muted small">({{ r.club_name }})</span>{% endif %}</td>
+      <td>{% if r in b.trophies %}<strong>🏆 {{ result_text(r.competition_type, r.league_position, r.stage) }}</strong>{% else %}{{ result_text(r.competition_type, r.league_position, r.stage) }}{% endif %}</td>
+      <td class="num">{{ wdl(r) }}</td>
+      <td class="num">{{ goals(r) }}</td>
+      <td><form method="post" action="/careers/{{ career.id }}/results/{{ r.id }}/delete"><button class="btn btn-ghost small" type="submit" title="Usuń wynik">Usuń</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    {% if b.results | length > 1 and b.totals.wins is not none %}
+    <tfoot><tr class="total"><td>Cały sezon</td><td></td><td class="num">{{ wdl(b.totals) }}</td><td class="num">{{ goals(b.totals) }}</td><td></td></tr></tfoot>
+    {% endif %}
+  </table></div>
+  {% else %}
+  <p class="muted small">Brak wyników zespołu w tym sezonie.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<details class="card" id="clubs"{% if club_errors %} open{% endif %}>
+  <summary>Kluby menedżera</summary>
+  <div class="table-wrap"><table class="table compact-wide">
+    <thead><tr><th>Klub</th><th>Od sezonu</th><th>Do sezonu</th><th></th></tr></thead>
+    <tbody>
+    {% for p in periods %}
+    <tr>
+      <td class="name">{{ club(p.club_id, p.club_name, logo_url) }}</td><td>{{ p.from_season }}</td><td>{{ p.until or "nadal" }}</td>
+      <td>{% if periods | length > 1 %}<form method="post" action="/careers/{{ career.id }}/clubs/{{ p.id }}/delete"><button class="btn btn-ghost small" type="submit">Usuń</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ show_errors(club_errors) }}
+  {% set cf = club_form or {"from_season": next_season} %}
+  <form method="post" action="/careers/{{ career.id }}/clubs" class="inline-form">
+    <label>Od sezonu<input name="from_season" value="{{ cf.from_season or '' }}" placeholder="2028/29" required></label>
+    <label>menedżer prowadzi{{ club_select("club_id", clubs, cf.club_id, required=True) }}</label>
+    <button class="btn" type="submit">Zapisz zmianę klubu</button>
+  </form>
+</details>
+
+<details class="card"{% if edit_errors or delete_errors %} open{% endif %}>
+  <summary>Edytuj lub usuń karierę</summary>
+  {{ show_errors(edit_errors) }}
+  {% set f = edit_form or career %}
+  <form method="post" action="/careers/{{ career.id }}" class="form">
+    <div class="grid3">
+      <label>Menedżer<input name="manager_name" value="{{ f.manager_name }}" required></label>
+      <label>Narodowość{{ country_select("manager_nationality_id", countries, f.manager_nationality_id, "Wybierz kraj") }}</label>
+      <label>Gra<input name="game" value="{{ f.game }}" required></label>
+    </div>
+    <label>Nazwa kariery (opcjonalnie)<input name="name" value="{{ f.name or '' }}"></label>
+    <button class="btn" type="submit">Zapisz</button>
+  </form>
+  {{ show_errors(delete_errors) }}
+  <form method="post" action="/careers/{{ career.id }}/delete" class="form danger-zone">
+    <label class="check"><input type="checkbox" name="confirm" value="1"> Potwierdzam usunięcie kariery razem z zawodnikami, ich sezonami i wynikami zespołu</label>
+    <button class="btn btn-danger" type="submit">Usuń karierę</button>
+  </form>
+</details>
+{% endblock %}

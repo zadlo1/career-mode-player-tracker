@@ -8,8 +8,9 @@ def player(pid, name, **extra):
         "id": pid,
         "name": name,
         "shown_name": extra.pop("shown", name),
-        "game": 26,
-        "managed_club": "Lech",
+        "career_id": 1,
+        "nationality_id": 1,
+        "origin_club_id": None,
         "is_favorite": 0,
         "is_generated": 0,
         "squad_status": None,
@@ -20,9 +21,9 @@ def player(pid, name, **extra):
 
 PLAYERS = [
     player(1, "Jan Kowalski", shown="Kowal", max_ovr=80),
-    player(2, "Adam Nowak", game=25, is_favorite=1, max_ovr=None),
-    player(3, "Piotr Zieliński", managed_club="Arka", is_generated=1, max_ovr=75),
-    player(4, "Marek Wiśniewski", squad_status="left", max_ovr=75),
+    player(2, "Adam Nowak", career_id=2, is_favorite=1, max_ovr=None),
+    player(3, "Piotr Zieliński", nationality_id=2, is_generated=1, max_ovr=75),
+    player(4, "Marek Wiśniewski", squad_status="left", max_ovr=75, origin_club_id=9),
     player(5, "Ola Lis", squad_status="retired", max_ovr=60),
 ]
 
@@ -37,8 +38,9 @@ def ids(players):
         (svc.PlayerFilters(), [1, 4, 3, 5, 2]),  # remis: po nazwie
         (svc.PlayerFilters(search="kowal"), [1]),
         (svc.PlayerFilters(search="jan k"), [1]),  # pełne nazwisko też działa
-        (svc.PlayerFilters(game=25), [2]),
-        (svc.PlayerFilters(club="Arka"), [3]),
+        (svc.PlayerFilters(career_id=2), [2]),
+        (svc.PlayerFilters(nationality_id=2), [3]),
+        (svc.PlayerFilters(origin_club_id=9), [4]),
         (svc.PlayerFilters(favorites=True), [2]),
         (svc.PlayerFilters(type="generated"), [3]),
         (svc.PlayerFilters(type="real"), [1, 4, 5, 2]),
@@ -62,7 +64,7 @@ def test_status_text():
     assert svc.status_text({"squad_status": "retired", "left_season": "2030"}) == (
         "zakończył karierę (2030)"
     )
-    left = {"squad_status": "left", "left_to": "Legia", "left_season": "2030/31"}
+    left = {"squad_status": "left", "left_to_club": "Legia", "left_season": "2030/31"}
     assert svc.status_text(left) == "odszedł do Legia (2030/31)"
     assert svc.status_text({"squad_status": "left"}) == "odszedł"
 
@@ -94,24 +96,24 @@ PLAYER_FORM = {
     "name": " Jan Kowalski ",
     "display_name": "",
     "position": "st",
-    "nationality": "pl",
-    "game": "26",
-    "managed_club": "Lech",
-    "original_club": "",
+    "career_id": "1",
+    "nationality_id": "3",
+    "origin_club_id": "",
     "is_generated": "1",
 }
+CHOICES = svc.Choices(countries={3}, clubs={5}, careers={1})
 
 
 def test_player_form_is_cleaned():
-    data, errors = svc.parse_player_form(PLAYER_FORM)
+    data, errors = svc.parse_player_form(PLAYER_FORM, CHOICES)
     assert errors == []
-    assert (data.name, data.position, data.nationality, data.game) == (
+    assert (data.name, data.position, data.nationality_id, data.career_id) == (
         "Jan Kowalski",
         "ST",
-        "PL",
-        26,
+        3,
+        1,
     )
-    assert data.display_name is None and data.original_club is None
+    assert data.display_name is None and data.origin_club_id is None
     assert data.is_generated is True
 
 
@@ -119,24 +121,27 @@ def test_player_form_is_cleaned():
     ("change", "message"),
     [
         ({"name": ""}, "wymagane"),
-        ({"game": "FC26"}, "samą liczbę"),
+        ({"career_id": ""}, "Kariera: pole jest wymagane"),
+        ({"career_id": "7"}, "Kariera: wybierz z listy"),
         ({"position": "XX"}, "pozycję"),
-        ({"nationality": "Narnia"}, "narodowość"),
+        ({"nationality_id": "99"}, "Narodowość"),
+        ({"origin_club_id": "abc"}, "Klub początkowy"),
     ],
 )
 def test_player_form_errors(change, message):
-    data, errors = svc.parse_player_form(PLAYER_FORM | change)
+    data, errors = svc.parse_player_form(PLAYER_FORM | change, CHOICES)
     assert data is None
     assert message in " ".join(errors)
 
 
 def test_status_form():
-    assert svc.parse_status_form({"squad_status": ""}) == ((None, None, None), [])
-    form = {"squad_status": "left", "left_to": "Legia", "left_season": "2030/31"}
-    assert svc.parse_status_form(form) == (("left", "Legia", "2030/31"), [])
+    assert svc.parse_status_form({"squad_status": ""}, {5}) == ((None, None, None), [])
+    form = {"squad_status": "left", "left_to_club_id": "5", "left_season": "2030/31"}
+    assert svc.parse_status_form(form, {5}) == (("left", 5, "2030/31"), [])
     retired = form | {"squad_status": "retired"}
-    assert svc.parse_status_form(retired)[0] == ("retired", None, "2030/31")
-    _, errors = svc.parse_status_form(form | {"left_season": "30/31"})
+    assert svc.parse_status_form(retired, {5})[0] == ("retired", None, "2030/31")
+    assert svc.parse_status_form(form, {6})[1]
+    _, errors = svc.parse_status_form(form | {"left_season": "30/31"}, {5})
     assert "Sezon odejścia" in errors[0]
 
 

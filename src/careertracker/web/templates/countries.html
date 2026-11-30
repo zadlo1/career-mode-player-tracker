@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, errors as show_errors %}
+{% set active = "countries" %}
+{% block title %}Państwa · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Państwa</h1>
+<section class="card">
+  <div class="inline-form">
+    <a class="tab{% if show != 'all' %} active{% endif %}" href="/countries">Używane w bazie</a>
+    <a class="tab{% if show == 'all' %} active{% endif %}" href="/countries?show=all">Wszystkie ({{ countries | length if show == 'all' else '…' }})</a>
+  </div>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Państwo</th><th class="num">Rozgrywki</th><th class="num">Kluby</th><th class="num">Zawodnicy</th></tr></thead>
+    <tbody>
+    {% for c in countries %}
+    <tr>
+      <td class="name">{{ flag(c.code) }}<a class="plain" href="/countries/{{ c.id }}">{{ c.name }}</a></td>
+      <td class="num">{{ c.leagues or "" }}</td>
+      <td class="num">{{ c.clubs or "" }}</td>
+      <td class="num">{{ c.players or "" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<details class="card"{% if errors %} open{% endif %}>
+  <summary>Dodaj państwo spoza listy</summary>
+  {{ show_errors(errors) }}
+  <form method="post" action="/countries" class="inline-form">
+    <label>Nazwa<input name="name" value="{{ form.name if form else '' }}" required></label>
+    <label>Kod flagi (opcjonalnie)<input name="code" value="{{ form.code if form else '' }}" placeholder="np. GB-SCT"></label>
+    <button class="btn" type="submit">Dodaj</button>
+  </form>
+</details>
+{% endblock %}

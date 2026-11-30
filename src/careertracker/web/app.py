@@ -10,7 +10,8 @@ from careertracker.config import Settings, load_settings
 from careertracker.db.database import Database
 from careertracker.services.images import ClubLogos, PlayerPhotos
 from careertracker.web.routes import (
-    clubs,
+    careers,
+    catalog,
     media,
     model,
     players,
@@ -35,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.photos = PlayerPhotos(settings.player_photos_dir)
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-    for module in (players, rankings, season_update, clubs, model, media):
+    for module in (players, rankings, season_update, careers, catalog, model, media):
         app.include_router(module.router)
 
     @app.get("/status", response_class=HTMLResponse)

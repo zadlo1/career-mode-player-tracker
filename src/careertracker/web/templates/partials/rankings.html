@@ -17,14 +17,14 @@
   {% else %}
   <div class="table-wrap">
   <table class="table">
-    <thead><tr><th class="num">#</th><th>Zawodnik</th><th>Klub początkowy</th><th class="num">{{ r.value_header }}</th><th>{{ r.detail_header }}</th></tr></thead>
+    <thead><tr><th class="num">#</th><th>Zawodnik</th><th>Skąd przyszedł</th><th class="num">{{ r.value_header }}</th><th>{{ r.detail_header }}</th></tr></thead>
     <tbody>
     {% for row in r.rows %}
       {% set p = row.player %}
       <tr>
         <td class="num name">{{ loop.index }}</td>
-        <td><div class="name">{{ player_name(p) }}</div><div class="sub">{{ nationality(p.nationality) }}</div></td>
-        <td><div class="name">{{ club(p.original_club, logo_url) }}</div><div class="sub">FC {{ p.game }}</div></td>
+        <td><div class="name">{{ player_name(p) }}</div><div class="sub">{{ nationality(p) }}</div></td>
+        <td><div class="name">{{ club(p.origin_club_id, p.origin_club, logo_url) }}</div><div class="sub">FC {{ p.game }} · {{ p.manager_name }}</div></td>
         <td class="num name">{{ row.value_text }}</td>
         <td>{{ row.detail_text }}</td>
       </tr>

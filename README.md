@@ -7,11 +7,19 @@ Aplikacja działa na FastAPI + HTMX. Poprzednia wersja (Streamlit) jest dostępn
 `v1-streamlit`.
 
 ## Co potrafi
-- lista zawodników z filtrami (gra, klub, ulubieni, typ, status) i sortowaniem,
-- karta zawodnika: sezony, szacowany potencjał, wykresy OVR i wartości, zdjęcie,
-- rankingi zawodników i pojedynczych sezonów (z filtrem pozycji),
-- aktualizacja sezonu całej kadry: nowy sezon na początku, statystyki na koniec,
-- loga klubów,
+- **kariery**: gra i menedżer (nazwisko, narodowość). Menedżer może w trakcie kariery
+  zmieniać kluby; zapisywane jest, od którego sezonu prowadzi który klub,
+- **wyniki zespołu** w każdym sezonie i w każdych rozgrywkach: miejsce w lidze albo
+  osiągnięty etap pucharu, bilans zwycięstw, remisów i porażek oraz bramki. Trofea
+  (1. miejsce w lidze, wygrany puchar) liczą się same, a kariera ma gablotę trofeów,
+- **słowniki**: państwa (gotowa lista z flagami), rozgrywki (ligi i puchary krajowe,
+  w tym kilka pucharów w jednym kraju, oraz rozgrywki kontynentalne) i kluby z logo.
+  Klub i liga należą do państwa, a liga klubu jest zapisywana w czasie (awanse i
+  spadki),
+- **zawodnicy kariery**: sezony (OVR, wartość, statystyki) tylko w klubie kariery,
+  szacowany potencjał, wykresy, transfery i wypożyczenia, zdjęcie,
+- lista zawodników z filtrami, rankingi (także dla ligi lub klubu w danym sezonie),
+  aktualizacja sezonu całej kadry (w kadrze, wypożyczony, odszedł, emerytura),
 - opis modelu potencjału i tego, czego nauczył się z Twojej bazy.
 
 ## Wymagania
@@ -30,13 +38,11 @@ Aplikacja działa pod adresem http://127.0.0.1:8000. Do pracy nad kodem:
 
     uv run careertracker --reload
 
-Dane (baza `career.db` i grafiki w `images/`) trafiają do katalogu `data/` w miejscu
+Dane (baza `careertracker.db` i grafiki w `images/`) trafiają do katalogu `data/` w miejscu
 uruchomienia. Inny katalog można wskazać zmienną `CAREERTRACKER_DATA_DIR`.
 
-### Przeniesienie danych z wersji Streamlit
-Schemat bazy jest zgodny ze starą wersją. Wystarczy skopiować stary katalog `data/`
-(plik `career.db` i folder `images/`) do katalogu danych; brakujące kolumny dodadzą się
-same przy pierwszym uruchomieniu.
+Baza (`careertracker.db`) ma inny schemat niż w wersji Streamlit i startuje pusta.
+Stary plik `career.db` nie jest używany ani zmieniany.
 
 ## Szacowanie potencjału
 POT (szac.) łączy dwa źródła:
@@ -58,9 +64,11 @@ liczy sam wzór, a z każdą zakończoną karierą coraz więcej zależy od Twoi
 
     src/careertracker/
       domain/     czysta logika (kraje, sezony, pozycje, oceny, kwoty, statystyki, potencjał)
-      db/         połączenie, migracje (PRAGMA user_version) i zapytania SQLite
-      services/   przypadki użycia: lista zawodników, rankingi, aktualizacja sezonu,
-                  potencjał na danych z bazy, loga i zdjęcia
+      db/         połączenie, migracje (PRAGMA user_version), zapytania SQLite:
+                  catalog.py (państwa, rozgrywki, kluby, kariery, wyniki),
+                  repository.py (zawodnicy, sezony, transfery)
+      services/   przypadki użycia: formularze, lista zawodników, rankingi,
+                  aktualizacja sezonu, potencjał na danych z bazy, loga i zdjęcia
       web/        FastAPI (routes/), szablony Jinja, HTMX, wykresy SVG, pliki statyczne
     tests/
     tools/        skrypty pomocnicze (pobieranie flag, dopasowanie modelu potencjału)
