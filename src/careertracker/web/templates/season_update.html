@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "macros.html" import select, errors as show_errors %}
+{% set active = "season" %}
+{% block title %}Aktualizacja sezonu · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Aktualizacja sezonu</h1>
+{% if not career %}
+<div class="card"><p class="muted">Najpierw dodaj zawodników.</p></div>
+{% else %}
+{% set game, club = career %}
+<form class="card inline-form" method="get" action="/season-update">
+  <label>Kariera
+    <select name="career" onchange="const [g, ...c] = this.value.split('|'); this.form.game.value = g; this.form.club.value = c.join('|'); this.form.submit()">
+      {% for g, c in careers %}<option value="{{ g }}|{{ c }}"{% if (g, c) == career %} selected{% endif %}>FC {{ g }} · {{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <input type="hidden" name="game" value="{{ game }}"><input type="hidden" name="club" value="{{ club }}">
+  <label>Co aktualizujesz{{ select("mode", [("start", "Początek sezonu"), ("end", "Koniec sezonu")], mode) }}</label>
+  <button class="btn btn-ghost" type="submit">Pokaż</button>
+</form>
+{% set query = "game=" ~ game ~ "&club=" ~ (club | urlencode) %}
+{{ show_errors(errors) }}
+
+{% if mode == "start" %}
+<section class="card">
+  {% if not table.rows %}
+  <p class="muted">W tej karierze nie ma zawodników w kadrze (wszyscy mają status odejścia).</p>
+  {% else %}
+  <p class="muted small">Ostatni sezon tej kariery: {{ table.career_latest or "brak" }}. Wiek, OVR, wartość i pozycja są skopiowane z poprzedniego sezonu (wiek +1), statystyki startują od zera. Zawodnikom, którzy odeszli, ustaw status „Odszedł” albo „Emerytura” (nie dostaną nowego sezonu).</p>
+  <form method="post" action="/season-update/start?{{ query }}" class="form">
+    <label class="narrow">Nowy sezon<input name="label" value="{{ form.label if form else table.suggested_label }}" placeholder="2027/28 lub 2027" required></label>
+    <div class="table-wrap">
+    <table class="table editable">
+      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd odszedł</th><th>Poz.</th><th>Wiek</th><th>OVR</th><th>Wartość (€)</th><th>Uwagi</th></tr></thead>
+      <tbody>
+      {% for r in table.rows %}
+      {% set pid = r.player_id %}
+      {% set sent = form or {} %}
+      <tr>
+        <td class="name"><a href="/players/{{ pid }}">{{ r.name }}</a></td>
+        <td>{{ select("status_" ~ pid, statuses.items(), sent.get("status_" ~ pid, r.status)) }}</td>
+        <td><input name="left_to_{{ pid }}" value="{{ sent.get('left_to_' ~ pid, r.left_to) }}" aria-label="Dokąd odszedł"></td>
+        <td>{{ select("position_" ~ pid, positions | zip_self, sent.get("position_" ~ pid, r.position)) }}</td>
+        <td><input class="w-num" type="number" min="14" max="50" name="age_{{ pid }}" value="{{ sent.get('age_' ~ pid, r.age if r.age is not none else '') }}" aria-label="Wiek"></td>
+        <td><input class="w-num" type="number" min="0" max="99" name="ovr_{{ pid }}" value="{{ sent.get('ovr_' ~ pid, r.ovr if r.ovr is not none else '') }}" aria-label="OVR"></td>
+        <td><input class="w-money" name="value_{{ pid }}" value="{{ sent.get('value_' ~ pid, r.value) }}" placeholder="3.000.000" aria-label="Wartość"></td>
+        <td class="sub">{{ r.note }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <button class="btn" type="submit">Zapisz nowy sezon</button>
+  </form>
+  {% endif %}
+</section>
+{% else %}
+<section class="card">
+  {% if not labels %}
+  <p class="muted">Ta kariera nie ma jeszcze żadnych sezonów. Najpierw zrób „Początek sezonu”.</p>
+  {% else %}
+  <form method="get" action="/season-update" class="inline-form">
+    <input type="hidden" name="game" value="{{ game }}"><input type="hidden" name="club" value="{{ club }}"><input type="hidden" name="mode" value="end">
+    <label>Sezon{{ select("season", labels | zip_self, label) }}</label>
+    <button class="btn btn-ghost" type="submit">Wybierz</button>
+  </form>
+  <p class="muted small">Wpisz statystyki sezonu {{ label }}. Dla bramkarzy kolumna „Gole / CS” to czyste konta. Zapisują się tylko wiersze, które zmieniłeś.</p>
+  <form method="post" action="/season-update/end?{{ query }}&season={{ label | urlencode }}" class="form">
+    <div class="table-wrap">
+    <table class="table editable">
+      <thead><tr><th>Zawodnik</th><th class="num">Poz.</th><th>Mecze</th><th>Gole / CS</th><th>Asysty</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      {% set sid = r.season_id %}
+      <tr>
+        <td class="name"><a href="/players/{{ r.player_id }}">{{ r.shown_name }}</a></td>
+        <td class="num"><span class="pos" style="background:{{ r.position | position_color }}">{{ r.position }}</span></td>
+        {% for column in ["matches", "goals", "assists"] %}
+        <td><input class="w-num" type="number" min="0" name="{{ column }}_{{ sid }}" value="{{ form[column ~ '_' ~ sid] if form else r[column] }}" aria-label="{{ column }}"></td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <button class="btn" type="submit">Zapisz statystyki</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

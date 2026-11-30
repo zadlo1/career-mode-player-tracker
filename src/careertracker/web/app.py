@@ -1,32 +1,54 @@
+from contextlib import asynccontextmanager
 from datetime import datetime
-from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from careertracker import __version__
-
-WEB_DIR = Path(__file__).parent
-
-app = FastAPI(title="Career Mode Tracker", version=__version__)
-app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-templates = Jinja2Templates(directory=WEB_DIR / "templates")
-
-
-@app.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    return templates.TemplateResponse(request, "home.html", {"version": __version__})
-
-
-@app.get("/status", response_class=HTMLResponse)
-def status(request: Request):
-    """Fragment HTML podmieniany przez HTMX (przykład komunikacji z serwerem)."""
-    context = {"version": __version__, "time": datetime.now().strftime("%H:%M:%S")}
-    return templates.TemplateResponse(request, "partials/status.html", context)
+from careertracker.config import Settings, load_settings
+from careertracker.db.database import Database
+from careertracker.services.images import ClubLogos, PlayerPhotos
+from careertracker.web.routes import (
+    clubs,
+    media,
+    model,
+    players,
+    rankings,
+    season_update,
+)
+from careertracker.web.templating import WEB_DIR, templates
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "version": __version__}
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.db.migrate()
+        yield
+
+    app = FastAPI(title="Career Mode Tracker", version=__version__, lifespan=lifespan)
+    app.state.settings = settings
+    app.state.db = Database(settings.db_path)
+    app.state.logos = ClubLogos(settings.club_logos_dir)
+    app.state.photos = PlayerPhotos(settings.player_photos_dir)
+
+    app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+    for module in (players, rankings, season_update, clubs, model, media):
+        app.include_router(module.router)
+
+    @app.get("/status", response_class=HTMLResponse)
+    def status(request: Request):
+        """Fragment HTML podmieniany przez HTMX (sprawdzenie połączenia)."""
+        context = {"time": datetime.now().strftime("%H:%M:%S")}
+        return templates.TemplateResponse(request, "partials/status.html", context)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "version": __version__}
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set active = "potential" %}
+{% block title %}Model potencjału · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Model potencjału</h1>
+<section class="card">
+  <h2>Stan wiedzy z Twojej bazy</h2>
+  <div class="stats">
+    <div><strong>{{ model.mature_players }}</strong><span>zawodników, którzy skończyli rozwój (wiek {{ model.mature_age }}+)</span></div>
+    <div><strong>{{ model.samples }}</strong><span>ich sezonów z wiekiem do 28 lat, na których uczy się szacunek</span></div>
+    <div><strong>{{ model.value_samples }}</strong><span>sezonów z wartością rynkową (typowa wartość na pozycji)</span></div>
+  </div>
+  {% if not model.mature_players %}
+  <p class="muted">Baza nie ma jeszcze zawodników z sezonem w wieku {{ model.mature_age }}+, więc POT liczy na razie sam wzór z gry. Każda kolejna dojrzała kariera w bazie zwiększa udział Twoich danych.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Jak liczony jest POT (szac.)</h2>
+  <ol class="steps">
+    <li><strong>Wzór z gry.</strong> Punkt wyjścia: różnica POT - OVR z wieku, OVR i wartości, dopasowana do ok. 14 tys. zawodników z gry, z poprawką za tempo rozwoju w ostatnich sezonach.</li>
+    <li><strong>Typowa wartość na pozycji.</strong> Z sezonów w bazie aplikacja uczy się, ile zwykle jest wart zawodnik o danym OVR i wieku na danej pozycji. Wartość zawodnika jest porównywana z tą typową, bo ta sama kwota znaczy co innego u obrońcy, a co innego u napastnika.</li>
+    <li><strong>Podobni zawodnicy z bazy.</strong> Dla każdego sezonu szukani są zawodnicy, którzy byli w podobnym miejscu: wiek (±1-2 lata), OVR (±4-6), wartość względem pozycji i ta sama pozycja (inna pozycja w formacji liczy się słabiej, bramkarze tylko z bramkarzami). Sprawdzane jest, do jakiego OVR naprawdę doszli.</li>
+    <li><strong>Połączenie.</strong> Udział bazy to n / (n + {{ "%g" | format(model.prior_strength) }}), gdzie n to liczba podobnych zawodników: przy 3 podobnych baza decyduje w połowie, przy 12 w 80%. Zawodnik nigdy nie uczy się na własnej przyszłości.</li>
+  </ol>
+</section>
+
+<section class="card">
+  <h2>Typowa wartość na pozycjach (z Twojej bazy)</h2>
+  {% if not model.value_samples %}
+  <p class="muted">Brak sezonów z wartością rynkową. Wszystkie pozycje są na razie wyceniane jednakowo.</p>
+  {% else %}
+  <p class="muted small">Wartość zawodnika o tym samym OVR i wieku względem średniej z bazy. Pozycje z małą liczbą sezonów są ostrożnie przyciągane do średniej.</p>
+  <div class="table-wrap">
+  <table class="table compact">
+    <thead><tr><th>Pozycja</th><th class="num">Sezonów</th><th class="num">Wartość względem średniej</th></tr></thead>
+    <tbody>
+    {% for p in model.positions %}
+    <tr>
+      <td><span class="pos" style="background:{{ p.position | position_color }}">{{ p.position }}</span></td>
+      <td class="num">{{ p.seasons }}</td>
+      <td class="num">{% if p.seasons %}{{ "%+d" | format(((p.factor - 1) * 100) | round | int) }}%{% else %}<span class="muted">brak danych</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

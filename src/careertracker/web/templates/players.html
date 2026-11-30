@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros.html" import select, errors, player_fields %}
+{% set active = "players" %}
+{% block title %}Zawodnicy · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Zawodnicy</h1>
+</div>
+
+<details class="card"{% if add_errors %} open{% endif %}>
+  <summary>Dodaj zawodnika</summary>
+  {{ errors(add_errors) }}
+  <form method="post" action="/players" class="form">
+    {{ player_fields(add_form or {}, games, clubs, all_clubs, "add") }}
+    <button class="btn" type="submit">Dodaj zawodnika</button>
+  </form>
+</details>
+
+<div class="layout">
+  <form class="card filters" method="get" action="/"
+        hx-get="/players/table" hx-target="#players-table" hx-push-url="true"
+        hx-trigger="change, input delay:300ms from:input[name=search]">
+    <h2>Filtry</h2>
+    <label>Szukaj zawodnika<input type="search" name="search" value="{{ filters.search }}" placeholder="też po pełnym nazwisku"></label>
+    <label>Gra{{ select("game", games | zip_self, filters.game or "", placeholder="Wszystkie") }}</label>
+    <label>Mój klub{{ select("club", clubs | zip_self, filters.club, placeholder="Wszystkie") }}</label>
+    <label>Typ zawodnika{{ select("type", type_options.items(), filters.type) }}</label>
+    <label>Status w klubie{{ select("status", status_options.items(), filters.status) }}</label>
+    <label>Sortuj po{{ select("sort", sort_options.items(), filters.sort) }}</label>
+    <label>Kolejność{{ select("order", [("desc", "Malejąco"), ("asc", "Rosnąco")], "desc" if filters.desc else "asc") }}</label>
+    <label class="check"><input type="checkbox" name="fav" value="1"{% if filters.favorites %} checked{% endif %}> Tylko ulubieni</label>
+    <noscript><button class="btn" type="submit">Filtruj</button></noscript>
+  </form>
+
+  <section class="card table-card" id="players-table">
+    {% include "partials/players_table.html" %}
+  </section>
+</div>
+{% endblock %}

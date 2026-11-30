@@ -1,0 +1,38 @@
+{% from "macros.html" import nationality, club, player_name %}
+{% if not rankings %}
+<div class="card"><p class="muted">Brak danych do rankingów dla wybranych filtrów i pozycji.</p></div>
+{% else %}
+<p class="muted small">Top {{ top_n }}.{% if mode == "seasons" %} Jedna pozycja to jeden sezon jednego zawodnika (ten sam zawodnik może wystąpić kilka razy).{% endif %}</p>
+<div class="tabs" role="tablist">
+  {% for r in rankings %}
+  <a role="tab" href="#ranking-{{ r.key }}" class="tab{% if r.key == selected %} active{% endif %}"
+     aria-selected="{{ 'true' if r.key == selected else 'false' }}"
+     onclick="event.preventDefault(); document.querySelectorAll('.tab').forEach(t => {t.classList.toggle('active', t === this); t.setAttribute('aria-selected', t === this)}); document.querySelectorAll('.ranking').forEach(p => p.hidden = p.id !== 'ranking-{{ r.key }}');">{{ r.title }}</a>
+  {% endfor %}
+</div>
+{% for r in rankings %}
+<div class="card ranking" id="ranking-{{ r.key }}"{% if r.key != selected %} hidden{% endif %}>
+  {% if not r.rows %}
+  <p class="muted">Brak danych w tym rankingu.</p>
+  {% else %}
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th class="num">#</th><th>Zawodnik</th><th>Klub początkowy</th><th class="num">{{ r.value_header }}</th><th>{{ r.detail_header }}</th></tr></thead>
+    <tbody>
+    {% for row in r.rows %}
+      {% set p = row.player %}
+      <tr>
+        <td class="num name">{{ loop.index }}</td>
+        <td><div class="name">{{ player_name(p) }}</div><div class="sub">{{ nationality(p.nationality) }}</div></td>
+        <td><div class="name">{{ club(p.original_club, logo_url) }}</div><div class="sub">FC {{ p.game }}</div></td>
+        <td class="num name">{{ row.value_text }}</td>
+        <td>{{ row.detail_text }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}

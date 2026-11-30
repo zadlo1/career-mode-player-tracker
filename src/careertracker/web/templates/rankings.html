@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import select %}
+{% set active = "rankings" %}
+{% block title %}Rankingi · Career Mode Tracker{% endblock %}
+
+{% block content %}
+<h1>Rankingi</h1>
+<div class="layout">
+  <form class="card filters" method="get" action="/rankings"
+        hx-get="/rankings/results" hx-target="#rankings" hx-push-url="true" hx-trigger="change, input delay:400ms from:input[name=min_matches]">
+    <h2>Filtry</h2>
+    <label>Rodzaj rankingu{{ select("mode", modes.items(), mode) }}</label>
+    <label>Pozycja{{ select("position", position_options, position) }}</label>
+    <label>Minimum meczów w rankingach „na mecz”<input type="number" name="min_matches" min="1" value="{{ min_matches }}"></label>
+    <label>Gra{{ select("game", games | zip_self, filters.game or "", placeholder="Wszystkie") }}</label>
+    <label>Mój klub{{ select("club", clubs | zip_self, filters.club, placeholder="Wszystkie") }}</label>
+    <label>Typ zawodnika{{ select("type", type_options.items(), filters.type) }}</label>
+    <label class="check"><input type="checkbox" name="fav" value="1"{% if filters.favorites %} checked{% endif %}> Tylko ulubieni</label>
+    <p class="muted small">Zawodnik jest liczony pod swoją aktualną pozycją, a sumują się sezony rozegrane na wybranej pozycji.</p>
+    <noscript><button class="btn" type="submit">Pokaż</button></noscript>
+  </form>
+  <section id="rankings">{% include "partials/rankings.html" %}</section>
+</div>
+{% endblock %}

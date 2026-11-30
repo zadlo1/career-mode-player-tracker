@@ -1,0 +1,3 @@
+<button class="btn btn-ghost fav{% if player.is_favorite %} on{% endif %}" hx-post="/players/{{ player.id }}/favorite" hx-swap="outerHTML" aria-pressed="{{ 'true' if player.is_favorite else 'false' }}">
+  {% if player.is_favorite %}★ Ulubiony{% else %}☆ Dodaj do ulubionych{% endif %}
+</button>

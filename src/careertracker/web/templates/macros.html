@@ -1,0 +1,79 @@
+{% macro ovr(value, title=None) -%}
+{% if value is none %}<span class="muted">-</span>{% else -%}
+<span class="ovr" style="background:{{ value | rating_color }}"{% if title %} title="{{ title }}"{% endif %}>{{ value }}</span>
+{%- endif %}
+{%- endmacro %}
+
+{% macro pos(position) -%}
+{% if position %}<span class="pos" style="background:{{ position | position_color }}">{{ position }}</span>{% else %}<span class="muted">-</span>{% endif %}
+{%- endmacro %}
+
+{% macro nationality(code) -%}
+{% if code %}{% set flag = code | flag_url %}{% if flag %}<img class="flag" src="{{ flag }}" alt="">{% endif %}{{ code | country_name }}{% endif %}
+{%- endmacro %}
+
+{% macro club(name, logo_url, big=False) -%}
+{% if name %}{% set logo = logo_url(name) %}{% if logo %}<img class="logo{% if big %} logo-big{% endif %}" src="{{ logo }}" alt="">{% endif %}{{ name }}{% else %}<span class="muted">-</span>{% endif %}
+{%- endmacro %}
+
+{% macro player_name(p, link=True) -%}
+{% if p.is_favorite %}<span class="star" title="Ulubiony">★</span>{% endif %}
+{%- if link %}<a class="player-link" href="/players/{{ p.id }}"{% if p.name != p.shown_name %} title="{{ p.name }}"{% endif %}>{{ p.shown_name }}</a>{% else %}{{ p.shown_name }}{% endif %}
+{{- pos(p.position) }}
+{%- if p.is_generated %}<span class="tag" title="Zawodnik wygenerowany przez grę (nie istnieje naprawdę)">wygenerowany</span>{% endif %}
+{%- if p.squad_status == "retired" %}<span class="tag tag-fill">emerytura</span>{% elif p.squad_status == "left" %}<span class="tag tag-fill">odszedł</span>{% endif %}
+{%- endmacro %}
+
+{% macro errors(items) -%}
+{% if items %}<div class="errors" role="alert">{% for e in items %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+{%- endmacro %}
+
+{% macro select(name, options, selected, placeholder=None, required=False, id=None) -%}
+<select name="{{ name }}"{% if id %} id="{{ id }}"{% endif %}{% if required %} required{% endif %}>
+  {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
+  {% for value, label in options %}
+  <option value="{{ value }}"{% if value|string == selected|string %} selected{% endif %}>{{ label }}</option>
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro datalist(id, items) -%}
+<datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}">{% endfor %}</datalist>
+{%- endmacro %}
+
+{% macro player_fields(f, games, clubs, all_clubs, prefix) %}
+<div class="grid2">
+  <label>Imię i nazwisko (pełne)<input name="name" value="{{ f.name or '' }}" required></label>
+  <label>Wyświetlana nazwa (opcjonalnie)<input name="display_name" value="{{ f.display_name or '' }}"></label>
+  <label>Pozycja{% if prefix == "edit" %} początkowa{% endif %}
+    {{ select("position", POSITIONS | zip_self, f.position or "GK", required=True) }}
+  </label>
+  <label>Narodowość
+    <select name="nationality">
+      <option value="">Wybierz kraj</option>
+      {% for code in COUNTRY_CODES %}<option value="{{ code }}"{% if code == f.nationality %} selected{% endif %}>{{ code | country_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Numer gry (np. 26)<input name="game" value="{{ f.game or '' }}" list="{{ prefix }}-games" inputmode="numeric" required></label>
+  <label>Klub, którym prowadzę karierę<input name="managed_club" value="{{ f.managed_club or '' }}" list="{{ prefix }}-clubs" required></label>
+</div>
+<label>Klub początkowy zawodnika (opcjonalnie)<input name="original_club" value="{{ f.original_club or '' }}" list="{{ prefix }}-all-clubs"></label>
+<label class="check"><input type="checkbox" name="is_generated" value="1"{% if f.is_generated %} checked{% endif %}> Zawodnik wygenerowany przez grę (nie istnieje naprawdę, np. junior z akademii)</label>
+{{ datalist(prefix ~ "-games", games) }}{{ datalist(prefix ~ "-clubs", clubs) }}{{ datalist(prefix ~ "-all-clubs", all_clubs) }}
+{% endmacro %}
+
+{% macro season_fields(f, positions, goals_label) %}
+<div class="grid5">
+  <label>Sezon<input name="season" value="{{ f.season or '' }}" placeholder="2026/27 lub 2026" required></label>
+  <label>Pozycja{{ select("position", positions | zip_self, f.position, required=True) }}</label>
+  <label>Wiek<input name="age" type="number" min="14" max="50" value="{{ f.age if f.age is not none else '' }}" required></label>
+  <label>OVR<input name="ovr" type="number" min="0" max="99" value="{{ f.ovr if f.ovr is not none else '' }}" required></label>
+  {% set v = f.value_eur if f.value_eur is defined else f.value %}
+  <label>Wartość (€)<input name="value_eur" value="{{ (v | plain_money) if v is number else (v or '') }}" placeholder="3.000.000" inputmode="numeric"></label>
+</div>
+<div class="grid3">
+  <label>Mecze<input name="matches" type="number" min="0" value="{{ f.matches or 0 }}"></label>
+  <label>{{ goals_label }}<input name="goals" type="number" min="0" value="{{ f.goals or 0 }}"></label>
+  <label>Asysty<input name="assists" type="number" min="0" value="{{ f.assists or 0 }}"></label>
+</div>
+{% endmacro %}

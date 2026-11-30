@@ -1,0 +1,134 @@
+from careertracker.services import season_update as svc
+
+
+def player(pid, name, position="ST", status=None, age=20, ovr=70, value=1_000_000):
+    return {
+        "id": pid,
+        "shown_name": name,
+        "position": position,
+        "squad_status": status,
+        "age": age,
+        "ovr": ovr,
+        "value_eur": value,
+        "game": 26,
+        "managed_club": "Lech",
+    }
+
+
+SQUAD = [
+    player(1, "Napastnik"),
+    player(2, "Bramkarz", "GK", age=30, ovr=80),
+    player(3, "Stary", age=25),
+    player(4, "Nowy", "CB", age=None, ovr=None, value=None),
+    player(5, "Odszedł", status="left"),
+]
+SEASONS = [
+    {"player_id": 1, "season": "2026/27"},
+    {"player_id": 2, "season": "2026/27"},
+    {"player_id": 3, "season": "2025/26"},
+    {"player_id": 5, "season": "2026/27"},
+]
+
+
+def test_start_table():
+    table = svc.build_start_table(SQUAD, SEASONS)
+    assert table.career_latest == "2026/27"
+    assert table.suggested_label == "2027/28"
+    rows = {r.name: r for r in table.rows}
+    assert "Odszedł" not in rows
+    assert [r.name for r in table.rows] == ["Bramkarz", "Napastnik", "Stary", "Nowy"]
+    assert (rows["Napastnik"].age, rows["Napastnik"].value) == (21, "1.000.000")
+    assert rows["Stary"].status == svc.STATUS_LEFT
+    assert "2025/26" in rows["Stary"].note
+    assert rows["Nowy"].age is None and "nowy zawodnik" in rows["Nowy"].note
+
+
+def form(**fields):
+    base = {
+        "label": "2027/28",
+        "status_1": "active",
+        "position_1": "ST",
+        "age_1": "21",
+        "ovr_1": "72",
+        "value_1": "2.000.000",
+        "status_2": "retired",
+        "status_3": "left",
+        "left_to_3": "Legia",
+        "status_4": "skip",
+    }
+    return base | fields
+
+
+def test_process_start_form():
+    table = svc.build_start_table(SQUAD, SEASONS)
+    new, statuses, errors = svc.process_start_form(form(), table)
+    assert errors == []
+    assert new == [(1, "2027/28", "ST", 21, 72, 2_000_000)]
+    assert statuses == [
+        (2, "retired", None, "2027/28"),
+        (3, "left", "Legia", "2026/27"),  # odszedł po swoim ostatnim sezonie
+    ]
+
+
+def test_process_start_form_errors():
+    table = svc.build_start_table(SQUAD, SEASONS)
+    cases = [
+        ({"label": "27/28"}, "Nowy sezon"),
+        ({"age_1": ""}, "uzupełnij wiek i OVR"),
+        ({"age_1": "60"}, "14-50"),
+        ({"ovr_1": "120"}, "0-99"),
+        ({"position_1": "GK"}, "bramkarz musi zostać bramkarzem"),
+        ({"value_1": "dużo"}, "samymi cyframi"),
+        ({"label": "2026/27"}, "ma już zapisany sezon"),
+        ({"status_4": "active"}, "Nowy: uzupełnij"),
+    ]
+    for change, message in cases:
+        _, _, errors = svc.process_start_form(form(**change), table)
+        assert message in " ".join(errors), change
+
+
+def test_nothing_to_save():
+    table = svc.build_start_table(SQUAD, SEASONS)
+    skip_all = {f"status_{r.player_id}": "skip" for r in table.rows}
+    _, _, errors = svc.process_start_form({"label": "2027/28", **skip_all}, table)
+    assert "Nie ma nic do zapisania" in errors[0]
+
+
+ROWS = [
+    {
+        "season_id": 10,
+        "shown_name": "Z",
+        "position": "ST",
+        "matches": 5,
+        "goals": 1,
+        "assists": 0,
+    },
+    {
+        "season_id": 11,
+        "shown_name": "A",
+        "position": "GK",
+        "matches": 0,
+        "goals": 0,
+        "assists": 0,
+    },
+]
+
+
+def test_stats_rows_sorted_by_position():
+    assert [r["season_id"] for r in svc.sort_stats_rows(ROWS)] == [11, 10]
+
+
+def test_process_stats_form_saves_only_changes():
+    sent = {"matches_10": "5", "goals_10": "1", "assists_10": "0", "matches_11": "3"}
+    assert svc.process_stats_form(sent, ROWS) == ([(3, 0, 0, 11)], [])
+    _, errors = svc.process_stats_form({"matches_10": "x"}, ROWS)
+    assert "liczbami" in errors[0]
+
+
+def test_careers_sorted_newest_game_first():
+    players = [
+        {"game": 25, "managed_club": "B"},
+        {"game": 26, "managed_club": "b"},
+        {"game": 26, "managed_club": "A"},
+    ]
+    assert svc.careers(players) == [(26, "A"), (26, "b"), (25, "B")]
