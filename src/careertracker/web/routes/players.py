@@ -107,12 +107,18 @@ def _list_context(conn, request: Request, logos_: ClubLogos) -> dict:
     }
 
 
-@router.get("/", response_class=HTMLResponse)
+@router.get("/players", response_class=HTMLResponse)
 def players_page(
     request: Request,
     conn: Conn,
     logos_: Logos,
 ):
+    if request.headers.get("HX-Request"):
+        # filtry odświeżają samą tabelę, a adres strony w pasku zostaje pełny
+        context = _list_context(conn, request, logos_)
+        return templates.TemplateResponse(
+            request, "partials/players_table.html", context
+        )
     context = _list_context(conn, request, logos_) | _form_options(conn)
     return render(request, "players.html", context)
 
@@ -309,7 +315,7 @@ async def delete_player(
         )
     repo.delete_player(conn, player_id)
     photos_.delete(player_id)
-    return redirect("/", f"Usunięto zawodnika: {player['shown_name']}")
+    return redirect("/players", f"Usunięto zawodnika: {player['shown_name']}")
 
 
 @router.post("/players/{player_id}/favorite", response_class=HTMLResponse)

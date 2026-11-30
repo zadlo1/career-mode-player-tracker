@@ -341,7 +341,9 @@ def test_edit_player_status_with_destination_club(client, setup):
         "left_season": "2030/31",
     }
     assert client.post(url, data=data, follow_redirects=False).status_code == 303
-    assert "odszedł do Wisła Kraków (2030/31)" in client.get("/?status=left").text
+    assert (
+        "odszedł do Wisła Kraków (2030/31)" in client.get("/players?status=left").text
+    )
 
 
 def test_favorite_and_photo(client, setup):
@@ -448,7 +450,9 @@ def test_sale_in_transfers_removes_player_from_squad(client, setup):
         },
     )
     assert "odszedł z kadry" in flash(response)
-    assert "odszedł do Wisła Kraków (2027/28)" in client.get("/?status=left").text
+    assert (
+        "odszedł do Wisła Kraków (2027/28)" in client.get("/players?status=left").text
+    )
 
 
 def test_departure_in_edit_form_records_transfer_once(client, setup):
@@ -601,3 +605,76 @@ def test_player_lists_have_sortable_columns(client, setup):
         assert 'data-sort="num"' in html, page
     squad = client.get(f"/careers/{setup['career']}/squad").text
     assert 'data-value="800000"' in squad and 'data-value="62"' in squad
+
+
+def test_home_shows_onboarding_then_dashboard(client, world):
+    # world ma rozgrywki, kluby i karierę, ale nie ma zawodników
+    page = client.get("/").text
+    assert "Jan Trener" in page and "Szybkie akcje" in page
+    assert "Lech Poznań" in page and "Brak wyników zespołu" in page
+
+
+def test_home_onboarding_on_empty_database(client):
+    page = client.get("/").text
+    assert "Witaj w Career Mode Tracker" in page
+    assert page.count('class="step-mark"') == 4
+
+
+def test_home_dashboard_content(client, setup):
+    url = setup["player_url"]
+    client.post(
+        f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000", goals=9)
+    )
+    career = f"/careers/{setup['career']}"
+    client.post(
+        f"{career}/results",
+        data={
+            "season": "2026/27",
+            "competition_id": setup["ekstraklasa"],
+            "league_position": "1",
+        },
+    )
+    client.post(
+        f"{url}/transfers",
+        data={
+            "season": "2026/27",
+            "kind": "transfer",
+            "from_club_id": setup["wisla"],
+            "to_club_id": setup["lech"],
+            "fee_eur": "1.000.000",
+        },
+    )
+    page = client.get("/").text
+    assert "sezon 2026/27" in page
+    assert "Początek sezonu 2027/28" in page
+    assert "🏆 1" in page and "1. miejsce" in page
+    assert "Wisła Kraków → Lech Poznań" in page and "1.000.000 €" in page
+    assert "Liderzy kadry 2026/27" in page and "Jan Kowalski" in page
+    # zawodnik w kadrze bez sezonu w bieżącym sezonie
+    client.post(
+        f"{career}/results",
+        data={"season": "2027/28", "competition_id": setup["cup"], "stage": "qf"},
+    )
+    assert "nie ma jeszcze sezonu 2027/28" in client.get("/").text
+
+
+def test_academy_players(client, setup):
+    data = setup["player_form"] | {"name": "Młody Talent", "is_academy": "1"}
+    url = client.post("/players", data=data, follow_redirects=False).headers["location"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 17, 70))
+    assert "wychowanek" in client.get(url).text
+    listing = client.get("/players?type=academy", headers={"HX-Request": "true"}).text
+    assert "Młody Talent" in listing and "Jan Kowalski" not in listing
+    rankings = client.get("/rankings").text
+    assert "Najlepsi wychowankowie" in rankings
+    assert "sezon 2026/27, wiek 17" in rankings
+
+
+def test_htmx_filters_return_fragments_on_page_urls(client, setup):
+    full = client.get("/players?career=1").text
+    assert "<html" in full
+    fragment = client.get("/players?career=1", headers={"HX-Request": "true"}).text
+    assert "<html" not in fragment and "Jan Kowalski" in fragment
+    ranking = client.get("/rankings?mode=seasons", headers={"HX-Request": "true"}).text
+    assert "<html" not in ranking
+    assert 'hx-get="/players"' in full

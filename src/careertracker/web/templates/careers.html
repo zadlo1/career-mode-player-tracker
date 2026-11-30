@@ -38,7 +38,7 @@
       <td class="name"><a class="plain" href="/careers/{{ c.id }}">FC {{ c.game }}{% if c.name %} · {{ c.name }}{% endif %}</a></td>
       <td>{{ flag(c.manager_country_code) }}{{ c.manager_name }}</td>
       <td>{{ club(c.club_id, c.club_name, logo_url) }}{% if c.club_since %} <span class="muted small">od {{ c.club_since }}</span>{% endif %}</td>
-      <td class="num"><a class="plain" href="/?career={{ c.id }}">{{ c.players }}</a></td>
+      <td class="num"><a class="plain" href="/players?career={{ c.id }}">{{ c.players }}</a></td>
       <td class="num">{% if c.trophies %}🏆 {{ c.trophies }}{% else %}-{% endif %}</td>
     </tr>
     {% endfor %}

@@ -7,7 +7,7 @@
 <h1>Rankingi</h1>
 <div class="layout">
   <form class="card filters" method="get" action="/rankings"
-        hx-get="/rankings/results" hx-target="#rankings" hx-push-url="true" hx-trigger="change, input delay:400ms from:input[name=min_matches]">
+        hx-get="/rankings" hx-target="#rankings" hx-push-url="true" hx-trigger="change, input delay:400ms from:input[name=min_matches]">
     <h2>Filtry</h2>
     <label>Rodzaj rankingu{{ select("mode", modes.items(), mode) }}</label>
     <label>Pozycja{{ select("position", position_options, position) }}</label>

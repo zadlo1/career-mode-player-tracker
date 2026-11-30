@@ -240,6 +240,7 @@ td.num .pos { margin-left: 0; }
   vertical-align: middle;
 }
 .tag-fill { background: var(--hover); }
+.tag-academy { color: var(--chart-ovr); border-color: var(--chart-ovr); }
 .flag {
   width: 18px;
   height: 13px;
@@ -362,6 +363,24 @@ details > summary.small { cursor: pointer; margin-top: 12px; color: var(--muted)
 .season-link { margin-left: auto; }
 .grid3.cards { gap: 16px; }
 
+/* ---------- strona startowa ---------- */
+
+.onboarding { list-style: none; padding: 0; margin: 0 0 12px; }
+.onboarding li { display: flex; align-items: center; gap: 14px; }
+.onboarding li.done { opacity: 0.6; }
+.step-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  background: var(--hover); font-weight: 700;
+}
+.onboarding li.done .step-mark { background: var(--accent); color: var(--accent-text); }
+.dash-club { display: flex; align-items: center; gap: 14px; }
+.dash-club .photo { width: 64px; height: 64px; }
+.dash-club-name { font-size: 20px; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.actions .btn { text-decoration: none; }
+.actions + .notice { margin-top: 8px; }
+
 .status { min-height: 1.5em; margin: 12px 0 0; font-weight: 600; }
 
 code {
@@ -382,5 +401,5 @@ code {
   .topbar { justify-content: space-between; padding: 10px 16px; }
   .nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
   .container { padding: 16px; }
-  .grid2, .grid3, .grid5, .stats, .stats.stats-4 { grid-template-columns: 1fr; }
+  .grid2, .grid3, .grid5, .stats, .stats.stats-4 { grid-template-columns: minmax(0, 1fr); }
 }

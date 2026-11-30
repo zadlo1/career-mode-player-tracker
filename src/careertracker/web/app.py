@@ -14,6 +14,7 @@ from careertracker.web.routes import (
     backup,
     careers,
     catalog,
+    home,
     media,
     model,
     players,
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     for module in (
+        home,
         players,
         rankings,
         season_update,

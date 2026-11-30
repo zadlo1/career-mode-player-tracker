@@ -97,7 +97,10 @@ def rankings_page(
     conn: Conn,
     logos_: Logos,
 ):
-    return render(request, "rankings.html", _context(request, conn, logos_))
+    context = _context(request, conn, logos_)
+    if request.headers.get("HX-Request"):
+        return templates.TemplateResponse(request, "partials/rankings.html", context)
+    return render(request, "rankings.html", context)
 
 
 @router.get("/rankings/results", response_class=HTMLResponse)

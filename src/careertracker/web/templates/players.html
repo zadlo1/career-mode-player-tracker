@@ -22,8 +22,8 @@
 {% endif %}
 
 <div class="layout">
-  <form class="card filters" method="get" action="/"
-        hx-get="/players/table" hx-target="#players-table" hx-push-url="true"
+  <form class="card filters" method="get" action="/players"
+        hx-get="/players" hx-target="#players-table" hx-push-url="true"
         hx-trigger="change, input delay:300ms from:input[name=search]">
     <h2>Filtry</h2>
     <label>Szukaj zawodnika<input type="search" name="search" value="{{ filters.search }}" placeholder="też po pełnym nazwisku"></label>

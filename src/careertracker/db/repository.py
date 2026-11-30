@@ -13,6 +13,7 @@ PLAYER_FIELDS = (
     "nationality_id",
     "origin_club_id",
     "is_generated",
+    "is_academy",
 )
 SEASON_FIELDS = (
     "season",
@@ -39,6 +40,7 @@ class PlayerData:
     nationality_id: int | None = None
     origin_club_id: int | None = None
     is_generated: bool = False
+    is_academy: bool = False
 
 
 @dataclass
@@ -71,7 +73,7 @@ SELECT p.id, p.name,
        p.career_id, r.game, r.manager_name,
        p.nationality_id, nc.code AS nationality_code, nc.name AS nationality_name,
        p.origin_club_id, ok.name AS origin_club,
-       p.is_favorite, p.is_generated, p.squad_status,
+       p.is_favorite, p.is_generated, p.is_academy, p.squad_status,
        p.left_to_club_id, lk.name AS left_to_club, p.left_season,
        ls.season AS last_season, ls.age, ls.ovr, ls.value_eur, pk.peak_age,
        agg.max_ovr, agg.max_value, agg.seasons_count,
@@ -349,3 +351,24 @@ def set_season_stats(conn: sqlite3.Connection, season_id: int, stats: dict) -> N
         "UPDATE seasons SET matches = ?, goals = ?, assists = ? WHERE id = ?",
         (*totals, season_id),
     )
+
+
+def career_transfers(
+    conn: sqlite3.Connection, career_id: int, limit: int = 8
+) -> list[dict]:
+    """Ostatnie transfery zawodników kariery (od najnowszego sezonu)."""
+    rows = conn.execute(
+        """
+        SELECT t.id, t.player_id, t.season, t.kind, t.fee_eur,
+               COALESCE(NULLIF(TRIM(p.display_name), ''), p.name) AS shown_name,
+               t.from_club_id, fk.name AS from_club, t.to_club_id, tk.name AS to_club
+        FROM transfers t
+        JOIN players p ON p.id = t.player_id
+        LEFT JOIN clubs fk ON fk.id = t.from_club_id
+        LEFT JOIN clubs tk ON tk.id = t.to_club_id
+        WHERE p.career_id = ?
+        ORDER BY t.season DESC, t.id DESC LIMIT ?
+        """,
+        (career_id, limit),
+    )
+    return [dict(r) for r in rows]

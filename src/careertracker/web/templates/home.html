@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, club as club_link, select, wdl, goals %}
+{% set active = "home" %}
+
+{% macro leaders(title, items, key, unit) %}
+<div class="leaders">
+  <h3>{{ title }}</h3>
+  {% if items %}
+  <ol>{% for r in items[:3] %}<li><a class="plain" href="/players/{{ r.player.id }}">{{ r.player.shown_name }}</a> <strong>{{ r[key] }}</strong>{% if unit %} <span class="muted small">{{ unit }}</span>{% endif %}</li>{% endfor %}</ol>
+  {% else %}<p class="muted small">Brak danych.</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{% if steps %}
+<h1>Witaj w Career Mode Tracker</h1>
+<p class="muted">Baza jest pusta. Cztery kroki, żeby zacząć:</p>
+<ol class="onboarding">
+  {% for s in steps %}
+  <li class="card{% if s.done %} done{% endif %}">
+    <span class="step-mark">{% if s.done %}✓{% else %}{{ loop.index }}{% endif %}</span>
+    <div><a href="{{ s.href }}"><strong>{{ s.title }}</strong></a><div class="muted small">{{ s.text }}</div></div>
+  </li>
+  {% endfor %}
+</ol>
+<p class="muted small">Masz kopię z innego komputera? <a href="/backup">Przywróć ją</a>.</p>
+{% else %}
+
+<div class="page-head-row">
+  <div>
+    <h1>{{ career.manager_name }}{% if career.name %} <span class="muted">· {{ career.name }}</span>{% endif %}</h1>
+    <p class="muted">{% if career.manager_country %}{{ flag(career.manager_country_code) }}{{ career.manager_country }} · {% endif %}FC {{ career.game }}{% if current_season %} · sezon {{ current_season }}{% endif %}</p>
+  </div>
+  {% if careers | length > 1 %}
+  <form method="get" class="inline-form">
+    <label>Kariera{{ select("career", careers, career.id) }}</label>
+    <button class="btn btn-ghost" type="submit">Pokaż</button>
+  </form>
+  {% endif %}
+</div>
+
+<section class="card dash-head">
+  {% if club %}
+  {% set logo = logo_url(club.id) %}
+  <div class="dash-club">
+    {% if logo %}<img class="photo logo-photo" src="{{ logo }}" alt="">{% endif %}
+    <div>
+      <div class="dash-club-name">{{ club_link(club.id, club.name, logo_url) }}</div>
+      <div class="muted small">{{ flag(club.country_code) }}{{ club.country_name }}</div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="stats stats-4">
+    <div><strong>{{ active_count }}</strong><span>zawodników w kadrze</span></div>
+    <div><strong>{{ summary.total_value | money if summary.players else "-" }}</strong><span>wartość kadry{% if squad_season %} ({{ squad_season }}){% endif %}</span></div>
+    <div><strong>{{ "%.1f" | format(summary.average_age) | replace(".", ",") if summary.average_age is not none else "-" }}</strong><span>średni wiek</span></div>
+    <div><strong>🏆 {{ trophies | length }}</strong><span>trofea w karierze</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Szybkie akcje</h2>
+  <div class="actions">
+    <a class="btn" href="/season-update?career={{ career.id }}">Początek sezonu{% if next_season %} {{ next_season }}{% endif %}</a>
+    <a class="btn btn-ghost" href="/season-update?career={{ career.id }}&mode=end">Koniec sezonu{% if current_season %} {{ current_season }}{% endif %}</a>
+    <a class="btn btn-ghost" href="/careers/{{ career.id }}#add-result">Zapisz wynik zespołu</a>
+    <a class="btn btn-ghost" href="/players?career={{ career.id }}">Zawodnicy i dodawanie</a>
+    <a class="btn btn-ghost" href="/careers/{{ career.id }}/squad">Kadra sezonu</a>
+    <a class="btn btn-ghost" href="/careers/{{ career.id }}">Strona kariery</a>
+  </div>
+  {% if missing and current_season %}
+  <div class="notice">{{ missing | length }} {{ "zawodnik w kadrze nie ma" if missing | length == 1 else "zawodników w kadrze nie ma" }} jeszcze sezonu {{ current_season }}: {% for p in missing[:5] %}<a href="/players/{{ p.id }}">{{ p.shown_name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if missing | length > 5 %} i inni{% endif %}. <a href="/season-update?career={{ career.id }}">Uzupełnij w aktualizacji sezonu</a>.</div>
+  {% endif %}
+</section>
+
+<div class="grid2 cards">
+  <section class="card">
+    <h2>Wyniki {{ results_season or "" }}</h2>
+    {% if season_results %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Rozgrywki</th><th>Wynik</th><th class="num">Z-R-P</th><th class="num">Bramki</th></tr></thead>
+      <tbody>
+      {% for r in season_results %}
+      <tr>
+        <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ r.competition_name }}</a></td>
+        <td>{% if is_trophy(r.competition_type, r.league_position, r.stage) %}🏆 {% endif %}{{ result_text(r.competition_type, r.league_position, r.stage) }}</td>
+        <td class="num">{{ wdl(r) }}</td><td class="num">{{ goals(r) }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="muted">Brak wyników zespołu. <a href="/careers/{{ career.id }}#add-result">Zapisz pierwszy</a>.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Ostatnie transfery</h2>
+    {% if transfers %}
+    <ul class="link-list">
+      {% for t in transfers %}
+      <li><span class="muted small">{{ t.season }}</span> <a class="plain" href="/players/{{ t.player_id }}"><strong>{{ t.shown_name }}</strong></a>
+        <span class="muted small">{{ transfer_kinds[t.kind] | lower }}:</span>
+        {{ t.from_club or "?" }} → {{ t.to_club or "?" }}{% if t.fee_eur %} <span class="muted small">({{ t.fee_eur | money }})</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Brak zapisanych transferów.</p>
+    {% endif %}
+  </section>
+</div>
+
+{% if summary.players %}
+<section class="card">
+  <h2>Liderzy kadry {{ squad_season }}</h2>
+  <div class="grid3">
+    {{ leaders("Strzelcy", summary.top_scorers, "goals", "goli") }}
+    {{ leaders("Asystenci", summary.top_assists, "assists", "asyst") }}
+    {{ leaders("Najwyższy OVR", summary.top_ovr, "ovr", "") }}
+  </div>
+  <p class="hint"><a href="/careers/{{ career.id }}/squad">Cała kadra →</a></p>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
