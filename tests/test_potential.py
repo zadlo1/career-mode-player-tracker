@@ -115,7 +115,7 @@ def test_seasons_without_ovr_or_age_have_no_estimate():
     seasons = [{"ovr": None, "age": 20}, {"ovr": 70, "age": None}, season(70, 20)]
     result = pot.estimate_potentials(seasons)
     assert result[:2] == [None, None]
-    assert result[2] == {"pot": 81, "has_value": False}
+    assert (result[2]["pot"], result[2]["has_value"]) == (81, False)
 
 
 def test_goalkeepers_are_estimated_with_their_own_signal():
@@ -162,79 +162,172 @@ def test_potential_gap_shrinks_with_age_for_typical_players(ovr):
 # ---------- uczenie modelu z bazy ----------
 
 
-def make_player(start_ovr, growth, first_age=18, first_season="2020/21"):
-    """Zawodnik z kolejnymi sezonami (wiek rośnie o 1, OVR wg listy przyrostów)."""
-    seasons, ovr, label = [], start_ovr, first_season
+def make_player(start_ovr, growth, first_age=18, value=400_000, position="ST"):
+    """Sezony zawodnika: wiek rośnie o 1, OVR wg listy przyrostów, wartość x1.5/rok."""
+    seasons, ovr, label = [], start_ovr, "2020/21"
     for i, step in enumerate([0, *growth]):
         ovr += step
-        seasons.append(
-            {**season(ovr, first_age + i, 400_000 * (1 + i)), "season": label}
-        )
+        row = season(ovr, first_age + i, int(value * 1.5**i), position)
+        seasons.append({**row, "season": label})
         label = next_season(label)
     return seasons
 
 
 GROWTH = [3, 3, 2, 2, 1, 1, 1, 0, 0]  # sezony w wieku 18-27
+BOOM = [6, 6, 5, 4, 2, 1, 0, 0, 0]  # dużo szybszy rozwój niż we wzorze
 
 
-def mature_players(count):
-    return [(make_player(52 + 2 * i, GROWTH), "ST") for i in range(count)]
+def history(pid, seasons, position="ST"):
+    return pot.PlayerHistory(pid, seasons, position)
 
 
-def test_empty_model_is_inactive_and_does_not_correct():
+def mature_players(count, growth=GROWTH, position="ST", start=60):
+    return [
+        history(i, make_player(start, growth, position=position), position)
+        for i in range(count)
+    ]
+
+
+def test_empty_model_gives_pure_base_formula():
     model = pot.train_model([])
     assert not model.active
     assert (model.mature_players, model.samples) == (0, 0)
-    assert model.correction([1, 2, 3, 4, 5, 6]) == 0.0
-
-
-def test_too_few_mature_players_keep_model_inactive():
-    model = pot.train_model(mature_players(pot.MIN_TRAIN_PLAYERS - 1))
-    assert not model.active
-    assert model.mature_players == pot.MIN_TRAIN_PLAYERS - 1
+    youth = [season(62, 17, 800_000), season(68, 18, 2_500_000)]
+    for r in pot.estimate_potentials(youth, model=model):
+        assert r["pot"] == r["prior_pot"]
+        assert r["db_share"] == 0.0
+        assert r["similar"] == 0.0
 
 
 def test_young_players_are_not_counted_as_mature():
-    young = [(make_player(55, [3, 3, 2], first_age=17), "ST") for _ in range(10)]
+    young = [history(i, make_player(55, [3, 3, 2], first_age=17)) for i in range(10)]
     model = pot.train_model(young)
     assert model.mature_players == 0
     assert not model.active
 
 
-def test_enough_mature_players_activate_the_model():
-    model = pot.train_model(mature_players(8))
+def test_mature_players_become_samples():
+    model = pot.train_model(mature_players(5))
     assert model.active
-    assert len(model.coef) == 6
-    assert model.mature_players == 8
-    assert model.samples == 8 * (len(GROWTH) + 1)
+    assert model.mature_players == 5
+    assert model.samples == 5 * (len(GROWTH) + 1)
 
 
-def test_correction_is_clamped():
-    model = pot.PotentialModel(coef=(100.0,) * 6)
-    assert model.correction([1.0] * 6) == pot.CORRECTION_LIMIT
-    assert model.correction([-1.0] * 6) == -pot.CORRECTION_LIMIT
-    assert model.correction(None) == 0.0
+def test_database_history_pulls_estimate_towards_real_outcomes():
+    """Gdy podobni zawodnicy w bazie rozwijali się szybciej, szacunek rośnie."""
+    young = make_player(60, BOOM[:1])  # 18 i 19 lat
+    few = pot.estimate_potentials(young, "ST", pot.train_model(mature_players(2, BOOM)))
+    model = pot.train_model(mature_players(20, BOOM))
+    many = pot.estimate_potentials(young, "ST", model)
+    assert many[-1]["pot"] > many[-1]["prior_pot"]
+    assert many[-1]["pot"] >= few[-1]["pot"]
+    assert many[-1]["db_share"] > few[-1]["db_share"] > 0
+    assert many[-1]["db_share"] > 0.7
+
+
+def test_database_history_can_also_lower_the_estimate():
+    stagnation = [1, 1, 0, 0, 0, 0, 0, 0, 0]
+    model = pot.train_model(mature_players(20, stagnation))
+    young = make_player(60, stagnation[:1])
+    result = pot.estimate_potentials(young, "ST", model)[-1]
+    assert result["pot"] < result["prior_pot"]
+
+
+def test_dissimilar_players_have_little_influence():
+    """Doświadczeni 85-tkowie nie mówią nic o 17-latku z OVR 55."""
+    model = pot.train_model(mature_players(20, BOOM, start=80))
+    young = [season(55, 17, 300_000)]
+    result = pot.estimate_potentials(young, "ST", model)[0]
+    assert result["similar"] < 0.1
+    assert abs(result["pot"] - result["prior_pot"]) <= 1
+
+
+def test_goalkeepers_learn_only_from_goalkeepers():
+    model = pot.train_model(mature_players(20, BOOM, position="ST"))
+    keeper = make_player(60, [6], position="GK")
+    result = pot.estimate_potentials(keeper, "GK", model)[-1]
+    assert result["similar"] == 0.0
+    assert result["pot"] == result["prior_pot"]
+
+
+def test_same_position_weighs_more_than_other_positions():
+    model = pot.train_model(mature_players(10, BOOM, position="ST"))
+    as_st = pot.estimate_potentials(make_player(60, [6], position="ST"), "ST", model)
+    as_cb = pot.estimate_potentials(make_player(60, [6], position="CB"), "CB", model)
+    assert as_st[-1]["similar"] > as_cb[-1]["similar"] > 0
+
+
+def test_player_is_not_trained_on_his_own_future():
+    model = pot.train_model([history("me", make_player(60, BOOM))])
+    own = make_player(60, BOOM)
+    assert pot.estimate_potentials(own, "ST", model)[0]["similar"] > 0
+    excluded = pot.estimate_potentials(own, "ST", model, player_id="me")
+    assert all(r["similar"] == 0.0 for r in excluded)
 
 
 def test_estimates_with_active_model_stay_in_bounds():
-    model = pot.train_model(mature_players(8))
-    youth = [
-        season(60, 18, 600_000),
-        season(66, 19, 2_000_000),
-        season(71, 20, 6_000_000),
-    ]
-    for row, estimate in zip(youth, pots(youth, model=model), strict=True):
-        assert row["ovr"] <= estimate <= 99
+    model = pot.train_model(mature_players(20, BOOM) + mature_players(20, [0] * 9))
+    for ovr in range(45, 95, 5):
+        for age in range(16, 33):
+            for value in (None, 300_000, 20_000_000):
+                r = pot.estimate_potentials([season(ovr, age, value)], "ST", model)[0]
+                assert ovr <= r["pot"] <= min(99, ovr + pot.max_gap(age) + 1)
+                assert 0.0 <= r["db_share"] < 1.0
 
 
 def test_train_from_rows_matches_train_model():
     players = mature_players(7)
-    rows, starts = [], {}
-    for pid, (seasons, position) in enumerate(players, start=1):
-        starts[pid] = position
-        rows.extend({**s, "player_id": pid} for s in seasons)
+    rows = [{**s, "player_id": h.player_id} for h in players for s in h.seasons]
+    starts = {h.player_id: h.default_position for h in players}
     from_rows = pot.train_from_rows(rows, starts)
     direct = pot.train_model(players)
     assert from_rows.mature_players == direct.mature_players
     assert from_rows.samples == direct.samples
-    assert from_rows.coef == pytest.approx(direct.coef)
+
+
+# ---------- typowa wartość na pozycji ----------
+
+
+def priced_players(position, factor, count=6):
+    """Zawodnicy wyceniani `factor` razy krzywej bazowej, bez sezonów z dojrzałości."""
+    players = []
+    for i in range(count):
+        seasons = []
+        for age, ovr in ((22, 66 + i), (23, 68 + i), (24, 70 + i)):
+            value = int(pot.base_value(ovr) * factor)
+            seasons.append(season(ovr, age, value, position))
+        players.append(history(f"{position}{i}", seasons, position))
+    return players
+
+
+def test_empty_value_model_uses_base_curve():
+    model = pot.train_value_model([])
+    assert model.expected_value(70, 24, "CB") == pytest.approx(pot.base_value(70))
+    assert model.position_offset("ST") == 0.0
+    assert model.surplus(70, 24, None, "ST") is None
+
+
+def test_value_model_learns_that_positions_are_priced_differently():
+    model = pot.train_value_model(priced_players("ST", 1.6) + priced_players("CB", 0.6))
+    assert model.samples == 36
+    assert model.samples_by_position == {"ST": 18, "CB": 18}
+    assert model.position_offset("ST") > 0 > model.position_offset("CB")
+    assert model.expected_value(70, 23, "ST") > 2 * model.expected_value(70, 23, "CB")
+
+
+def test_value_surplus_is_relative_to_the_position():
+    """Ta sama kwota to dużo dla obrońcy i mało dla napastnika."""
+    model = pot.train_value_model(priced_players("ST", 1.6) + priced_players("CB", 0.6))
+    value = pot.base_value(70)
+    assert model.surplus(70, 23, value, "CB") > 0 > model.surplus(70, 23, value, "ST")
+
+
+def test_value_relative_to_position_drives_similarity():
+    """Drogi (jak na obrońcę) obrońca jest podobny do drogich obrońców z bazy."""
+    model = pot.train_value_model(priced_players("ST", 1.6) + priced_players("CB", 0.6))
+
+    def cb(factor):
+        row = season(70, 23, factor * pot.base_value(70), "CB")
+        return pot._analyze([row], "CB", model)[0]
+
+    assert pot.similarity(cb(0.6), cb(0.3)) > pot.similarity(cb(2.0), cb(0.3))
