@@ -189,6 +189,10 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 .table.editable select { min-width: 122px; }
 .table .w-num { width: 76px; min-width: 76px; }
 .table .w-money { width: 130px; }
+.table.editable .w-tiny { width: 58px; min-width: 58px; padding: 6px 6px; }
+.table.breakdown td { padding: 4px 3px; }
+.table .comp-head { border-left: 2px solid var(--border); white-space: nowrap; }
+.table .comp-start { border-left: 2px solid var(--border); }
 .total td { font-weight: 700; border-top: 2px solid var(--border); }
 .total .sub { font-weight: 400; }
 
@@ -334,6 +338,24 @@ a.plain:hover { text-decoration: underline; }
 .trophy-count { font-size: 18px; font-weight: 700; }
 details > summary.small { cursor: pointer; margin-top: 12px; color: var(--muted); }
 
+/* ---------- kadra sezonu ---------- */
+
+.page-head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.page-head-row .inline-form { margin-bottom: 12px; }
+.stats.stats-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
+.leaders h3 { margin: 0 0 8px; font-size: 15px; }
+.leaders ol { margin: 0; padding-left: 20px; }
+.leaders li { padding: 3px 0; }
+.breakdown-row td { padding-top: 0; border-top: 0; }
+.table tbody tr.breakdown-row:hover td { background: transparent; }
+.subhead { margin: 20px 0 6px; font-size: 15px; }
+.breakdown-fields { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+.breakdown-fields legend { padding: 0 6px; font-weight: 600; font-size: 13px; }
+.group-row td { background: var(--hover); font-weight: 600; font-size: 13px; padding: 6px 10px; }
+.result-chip { display: inline-block; margin: 0 6px 6px 0; padding: 3px 10px; border-radius: 999px; background: var(--hover); }
+.season-link { margin-left: auto; }
+.grid3.cards { gap: 16px; }
+
 .status { min-height: 1.5em; margin: 12px 0 0; font-weight: 600; }
 
 code {
@@ -354,5 +376,5 @@ code {
   .topbar { justify-content: space-between; padding: 10px 16px; }
   .nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
   .container { padding: 16px; }
-  .grid2, .grid3, .grid5, .stats { grid-template-columns: 1fr; }
+  .grid2, .grid3, .grid5, .stats, .stats.stats-4 { grid-template-columns: 1fr; }
 }

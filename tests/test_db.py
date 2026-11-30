@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from careertracker.db import catalog as cat
@@ -203,3 +205,41 @@ def test_career_season_rows(db, world):
         repo.update_season_stats(conn, [(5, 1, 2, sid)])
         assert repo.get_season(conn, sid)["matches"] == 5
         assert repo.all_seasons(conn)[0]["career_id"] == world["career"]
+
+
+def test_season_stats_replace_and_recompute_totals(db, world):
+    with db.connect() as conn:
+        pid = repo.add_player(conn, player_data(world["career"]))
+        sid = repo.add_season(conn, pid, season_data("2026/27"))
+        repo.set_season_stats(
+            conn, sid, {world["ekstraklasa"]: (30, 12, 4), world["ucl"]: (8, 5, 1)}
+        )
+        season = repo.get_season(conn, sid)
+        assert (season["matches"], season["goals"], season["assists"]) == (38, 17, 5)
+        stats = repo.season_stats(conn, [sid])[sid]
+        assert [s["competition_name"] for s in stats] == [
+            "Ekstraklasa",
+            "Liga Mistrzów",
+        ]
+        assert cat.competition_usage(conn, world["ucl"]) == 1
+        repo.set_season_stats(conn, sid, {})
+        assert repo.season_stats(conn, [sid]) == {}
+        repo.set_season_stats(conn, sid, {world["cup"]: (2, 1, 0)})
+        repo.delete_season(conn, sid)
+        assert repo.all_season_stats(conn) == []
+        assert repo.season_stats(conn, []) == {}
+
+
+def test_database_from_first_version_gets_new_tables(tmp_path):
+    from careertracker.db import database
+
+    path = tmp_path / "old.db"
+    raw = sqlite3.connect(path)
+    raw.row_factory = sqlite3.Row
+    database._migration_1(raw)
+    raw.execute("PRAGMA user_version = 1")
+    raw.commit()
+    raw.close()
+    with Database(path).connect() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+        assert repo.all_season_stats(conn) == []

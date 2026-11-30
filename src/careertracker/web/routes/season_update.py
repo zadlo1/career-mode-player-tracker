@@ -9,6 +9,7 @@ from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
 from careertracker.domain.leagues import value_at
 from careertracker.domain.positions import POSITIONS
+from careertracker.services import competition_stats as cstats
 from careertracker.services import season_update as svc
 from careertracker.services.catalog import career_label
 from careertracker.services.transfers import record_departure
@@ -57,7 +58,22 @@ def _end_context(request: Request, conn, context: dict) -> dict:
     if label not in labels:
         label = labels[0] if labels else ""
     rows = svc.sort_stats_rows(repo.career_season_rows(conn, career_id, label))
-    return context | {"labels": labels, "label": label, "rows": rows}
+    stats = repo.season_stats(conn, [r["season_id"] for r in rows])
+    for r in rows:
+        r["breakdown"] = cstats.current_values(stats.get(r["season_id"], []))
+    results = cat.list_results(
+        conn, "t.career_id = ? AND t.season = ?", (career_id, label)
+    )
+    competitions = cstats.season_competitions(
+        results, [s for items in stats.values() for s in items]
+    )
+    return context | {
+        "labels": labels,
+        "label": label,
+        "rows": rows,
+        "competitions": competitions,
+        "field_name": cstats.field_name,
+    }
 
 
 @router.get("", response_class=HTMLResponse)
@@ -131,13 +147,30 @@ async def save_end(request: Request, conn: Conn):
         return redirect("/season-update")
     context = _end_context(request, conn, context)
     url = _career_url(context["career"]["id"], "end", season=context["label"])
-    changes, errors = svc.process_stats_form(form, context["rows"])
+    competitions = context["competitions"]
+    if competitions:
+        changes, errors = [], []
+        for r in context["rows"]:
+            breakdown, row_errors = cstats.parse_breakdown(
+                form, str(r["season_id"]), competitions, r["shown_name"]
+            )
+            errors += row_errors
+            if not row_errors and breakdown != r["breakdown"]:
+                changes.append((r["season_id"], breakdown))
+    else:
+        changes, errors = svc.process_stats_form(form, context["rows"])
     if errors:
         context |= {"errors": errors, "form": form}
         return render(request, "season_update.html", context, status_code=422)
     if not changes:
         return redirect(url, "Nic się nie zmieniło, więc nic nie zapisano.")
-    repo.update_season_stats(conn, changes)
+    if competitions:
+        for season_id, breakdown in changes:
+            repo.set_season_stats(conn, season_id, breakdown)
+            if not breakdown:
+                repo.update_season_stats(conn, [(0, 0, 0, season_id)])
+    else:
+        repo.update_season_stats(conn, changes)
     return redirect(
         url,
         f"Zapisano statystyki sezonu {context['label']}: "

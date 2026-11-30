@@ -64,9 +64,40 @@
     <label>Sezon{{ select("season", labels | zip_self, label) }}</label>
     <button class="btn btn-ghost" type="submit">Wybierz</button>
   </form>
-  <p class="muted small">Wpisz statystyki sezonu {{ label }}. Dla bramkarzy kolumna „Gole / CS” to czyste konta. Zapisują się tylko wiersze, które zmieniłeś.</p>
+  {% if competitions %}
+  <p class="muted small">Wpisz statystyki sezonu {{ label }} osobno dla każdych rozgrywek: M = mecze, G = gole (dla bramkarzy czyste konta), A = asysty. Puste pola to 0. Kolumna „Razem” to suma, liczy się sama. Rozgrywki biorą się z wyników zespołu w tym sezonie, brakujące dopiszesz na <a href="/careers/{{ career.id }}#add-result">stronie kariery</a>.</p>
+  {% else %}
+  <p class="muted small">Wpisz statystyki sezonu {{ label }}. Dla bramkarzy kolumna „Gole / CS” to czyste konta. Zapisują się tylko wiersze, które zmieniłeś. Żeby rozbić je na ligę, puchary i rozgrywki europejskie, zapisz najpierw <a href="/careers/{{ career.id }}#add-result">wyniki zespołu w tym sezonie</a>.</p>
+  {% endif %}
   <form method="post" action="/season-update/end?{{ query }}&season={{ label | urlencode }}" class="form">
     <div class="table-wrap">
+    {% if competitions %}
+    <table class="table editable breakdown">
+      <thead>
+        <tr><th rowspan="2">Zawodnik</th><th rowspan="2" class="num">Poz.</th>
+          {% for c in competitions %}<th colspan="3" class="num comp-head">{{ c.name }}</th>{% endfor %}
+          <th colspan="3" class="num comp-head">Razem</th></tr>
+        <tr>{% for c in competitions %}<th class="num">M</th><th class="num">G</th><th class="num">A</th>{% endfor %}<th class="num">M</th><th class="num">G</th><th class="num">A</th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+      {% set sid = r.season_id %}
+      <tr>
+        <td class="name"><a href="/players/{{ r.player_id }}">{{ r.shown_name }}</a></td>
+        <td class="num"><span class="pos" style="background:{{ r.position | position_color }}">{{ r.position }}</span></td>
+        {% for c in competitions %}
+        {% set saved = r.breakdown.get(c.id, (none, none, none)) %}
+        {% for field in ["matches", "goals", "assists"] %}
+        {% set name = field_name(sid | string, c.id, field) %}
+        <td{% if loop.first %} class="comp-start"{% endif %}><input class="w-tiny" type="number" min="0" max="999" name="{{ name }}" value="{{ form[name] if form else (saved[loop.index0] if saved[loop.index0] else '') }}" aria-label="{{ c.name }} {{ field }}"></td>
+        {% endfor %}
+        {% endfor %}
+        <td class="num comp-start muted">{{ r.matches }}</td><td class="num muted">{{ r.goals }}</td><td class="num muted">{{ r.assists }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
     <table class="table editable">
       <thead><tr><th>Zawodnik</th><th class="num">Poz.</th><th>Mecze</th><th>Gole / CS</th><th>Asysty</th></tr></thead>
       <tbody>
@@ -82,6 +113,7 @@
       {% endfor %}
       </tbody>
     </table>
+    {% endif %}
     </div>
     <button class="btn" type="submit">Zapisz statystyki</button>
   </form>

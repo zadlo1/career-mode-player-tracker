@@ -144,7 +144,30 @@ def _migration_1(conn: sqlite3.Connection) -> None:
     )
 
 
-MIGRATIONS = [_migration_1]
+def _migration_2(conn: sqlite3.Connection) -> None:
+    """Statystyki zawodnika w sezonie w podziale na rozgrywki.
+
+    Kolumny matches/goals/assists w seasons zostają sumą za sezon: gdy sezon ma
+    rozbicie na rozgrywki, suma jest liczona z niego przy każdym zapisie.
+    """
+    conn.executescript(
+        """
+        CREATE TABLE season_stats (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            season_id       INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+            competition_id  INTEGER NOT NULL
+                            REFERENCES competitions(id) ON DELETE CASCADE,
+            matches         INTEGER NOT NULL DEFAULT 0,
+            goals           INTEGER NOT NULL DEFAULT 0,
+            assists         INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (season_id, competition_id)
+        );
+        CREATE INDEX idx_season_stats_competition ON season_stats(competition_id);
+        """
+    )
+
+
+MIGRATIONS = [_migration_1, _migration_2]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

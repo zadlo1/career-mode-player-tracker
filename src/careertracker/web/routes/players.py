@@ -9,6 +9,7 @@ from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
 from careertracker.domain.leagues import CareerClubIndex, LeagueIndex
 from careertracker.domain.seasons import next_season
+from careertracker.services import competition_stats as cstats
 from careertracker.services import players as svc
 from careertracker.services.catalog import (
     TRANSFER_KINDS,
@@ -193,11 +194,25 @@ def _player_context(
     }
     results = cat.list_results(conn, "t.career_id = ?", (player["career_id"],))
     trophies = trophies_by_player(seasons, results).get(player["id"], [])
+    stats = repo.season_stats(conn, [s["id"] for s in seasons])
     for s in seasons:
         s["trophies"] = [t for t in trophies if t["season"] == s["season"]]
+        s["stats"] = stats.get(s["id"], [])
+    edit_competitions = []
+    if edit_season:
+        edit_competitions = cstats.season_competitions(
+            [r for r in results if r["season"] == edit_season["season"]],
+            edit_season["stats"],
+        )
     return {
         "player": player,
         "seasons": seasons,
+        "career_breakdown": cstats.career_breakdown(stats),
+        "edit_competitions": edit_competitions,
+        "edit_breakdown": cstats.current_values(edit_season["stats"])
+        if edit_season
+        else {},
+        "field_name": cstats.field_name,
         "trophies": trophies,
         "cabinet": cabinet(trophies),
         "totals": totals,
@@ -367,11 +382,25 @@ async def update_season(
     if current_position not in allowed:
         allowed = [current_position, *allowed]
     data, errors = svc.parse_season_form(form, allowed)
+    results = cat.list_results(
+        conn,
+        "t.career_id = ? AND t.season = ?",
+        (player["career_id"], current["season"]),
+    )
+    saved = repo.season_stats(conn, [season_id]).get(season_id, [])
+    competitions = cstats.season_competitions(results, saved)
+    breakdown = None
+    if cstats.has_breakdown_fields(form, "edit", competitions):
+        breakdown, breakdown_errors = cstats.parse_breakdown(form, "edit", competitions)
+        errors += breakdown_errors
     if not errors:
         try:
             repo.update_season(conn, season_id, data)
         except repo.DuplicateSeasonError:
             errors = [f"Ten zawodnik ma już zapisany sezon {data.season}."]
+    if not errors and breakdown is not None:
+        # rozbicie na rozgrywki ma pierwszeństwo: sumy sezonu liczą się z niego
+        repo.set_season_stats(conn, season_id, breakdown)
     if errors:
         return _player_errors(
             request,

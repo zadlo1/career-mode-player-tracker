@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
 from careertracker.domain.leagues import CareerClubIndex, LeagueIndex
+from careertracker.services import competition_stats as cstats
 from careertracker.services import players as player_svc
 from careertracker.services import rankings as svc
 from careertracker.services.catalog import career_label
@@ -44,6 +45,11 @@ def _context(request: Request, conn: sqlite3.Connection, logos_: ClubLogos) -> d
         s | {"club_id": club_index.club_of(s["career_id"], s["season"])}
         for s in repo.all_seasons(conn)
     ]
+    competition_id = number("competition")
+    if competition_id is not None:
+        seasons = cstats.competition_seasons(
+            seasons, repo.all_season_stats(conn), competition_id
+        )
     rankings = svc.build_rankings(
         players,
         seasons,
@@ -66,6 +72,14 @@ def _context(request: Request, conn: sqlite3.Connection, logos_: ClubLogos) -> d
         "selected": selected if selected in keys else (keys[0] if keys else ""),
         "top_n": svc.TOP_N,
         "season_filter": season_filter,
+        "competition_id": competition_id,
+        "competition_options": [
+            (
+                c["id"],
+                c["name"] + (f" ({c['country_name']})" if c["country_name"] else ""),
+            )
+            for c in cat.list_competitions(conn)
+        ],
         "career_options": [(c["id"], career_label(c)) for c in cat.list_careers(conn)],
         "club_options": [(c["id"], c["name"]) for c in cat.list_clubs(conn)],
         "league_options": [

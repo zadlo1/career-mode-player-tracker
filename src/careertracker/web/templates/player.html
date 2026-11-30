@@ -72,6 +72,11 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
         <td class="num">{{ per_match(s.assists, s.matches) | rate }}</td>
         <td><a class="small" href="/players/{{ player.id }}?season={{ s.id }}#edit-season">edytuj</a></td>
       </tr>
+      {% if s.stats %}
+      <tr class="breakdown-row"><td></td><td colspan="12">
+        {% for st in s.stats %}<span class="result-chip">{{ st.competition_name }}: {{ st.matches }} M · {{ st.goals }} {{ "CS" if is_goalkeeper else "G" }} · {{ st.assists }} A</span>{% endfor %}
+      </td></tr>
+      {% endif %}
     {% endfor %}
     </tbody>
     <tfoot><tr class="total">
@@ -92,6 +97,22 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
     {% endif %}
     <a href="/potential">Jak to działa?</a>
   </p>
+  {% endif %}
+
+  {% if career_breakdown %}
+  <h3 class="subhead">W rozgrywkach (sezony z rozbiciem)</h3>
+  <div class="table-wrap"><table class="table compact-wide">
+    <thead><tr><th>Rozgrywki</th><th class="num">Sezony</th><th class="num">Mecze</th><th class="num">{{ goals_label }}</th><th class="num">Asysty</th><th class="num">{{ "CS %" if is_goalkeeper else "Gole / mecz" }}</th></tr></thead>
+    <tbody>
+    {% for c in career_breakdown %}
+    <tr>
+      <td class="name"><a class="plain" href="/competitions/{{ c.competition_id }}">{{ c.name }}</a></td>
+      <td class="num">{{ c.seasons }}</td><td class="num">{{ c.matches }}</td><td class="num">{{ c.goals }}</td><td class="num">{{ c.assists }}</td>
+      <td class="num">{{ per_match(c.goals, c.matches) | rate(is_goalkeeper) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
   {% endif %}
 
   {% if seasons | length >= 2 %}
@@ -127,6 +148,27 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
   {{ errors(edit_season_errors) }}
   <form method="post" action="/players/{{ player.id }}/seasons/{{ edit_season.id }}" class="form">
     {{ season_fields(edit_season_form or edit_season, edit_positions, goals_label) }}
+    {% if edit_competitions %}
+    <fieldset class="breakdown-fields">
+      <legend>W podziale na rozgrywki (opcjonalnie)</legend>
+      <p class="hint">Jeśli wpiszesz liczby tutaj, mecze, gole i asysty sezonu policzą się z nich (pola wyżej zostaną nadpisane). Zostaw puste, żeby wpisywać tylko sumy.</p>
+      <div class="table-wrap"><table class="table editable compact-wide">
+        <thead><tr><th>Rozgrywki</th><th>Mecze</th><th>{{ goals_label }}</th><th>Asysty</th></tr></thead>
+        <tbody>
+        {% for c in edit_competitions %}
+        {% set saved = edit_breakdown.get(c.id, (none, none, none)) %}
+        <tr>
+          <td class="name">{{ c.name }}</td>
+          {% for field in ["matches", "goals", "assists"] %}
+          {% set name = field_name("edit", c.id, field) %}
+          <td><input class="w-num" type="number" min="0" max="999" name="{{ name }}" value="{{ edit_season_form[name] if edit_season_form else (saved[loop.index0] if saved[loop.index0] else '') }}"></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </fieldset>
+    {% endif %}
     <button class="btn" type="submit">Zapisz zmiany</button>
   </form>
   <form method="post" action="/players/{{ player.id }}/seasons/{{ edit_season.id }}/delete" class="form danger-zone">

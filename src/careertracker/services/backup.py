@@ -25,7 +25,10 @@ TABLES = (
     "players",
     "seasons",
     "transfers",
+    "season_stats",
 )
+# Tabele, które ma każda wersja bazy (starsze kopie nie mają nowszych tabel).
+REQUIRED_TABLES = TABLES[:-1]
 KEEP_AUTOMATIC = 10
 MAX_RESTORE_BYTES = 200 * 1024 * 1024
 BACKUP_NAME = re.compile(r"^careertracker-[0-9]{8}-[0-9]{6}(-[a-z-]+)?\.zip$")
@@ -157,7 +160,7 @@ def _validate_db(path: Path) -> None:
         raise ValueError("To nie jest plik bazy SQLite.") from error
     finally:
         conn.close()
-    if not set(TABLES) <= tables or not 1 <= version <= SCHEMA_VERSION:
+    if not set(REQUIRED_TABLES) <= tables or not 1 <= version <= SCHEMA_VERSION:
         raise ValueError(
             "To nie jest kopia bazy tej aplikacji (albo pochodzi z nowszej wersji)."
         )

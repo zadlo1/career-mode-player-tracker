@@ -183,7 +183,7 @@ async def delete_competition(
     if not form.get("confirm"):
         errors = ["Zaznacz potwierdzenie, aby usunąć rozgrywki."]
     elif cat.competition_usage(conn, competition_id):
-        errors = ["Nie można usunąć rozgrywek, w których są zapisane wyniki zespołu."]
+        errors = ["Nie można usunąć rozgrywek, w których są zapisane wyniki."]
     if errors:
         context = _competition_context(conn, competition, logos_, None)
         context |= {"delete_errors": errors}

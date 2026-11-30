@@ -509,3 +509,78 @@ def test_backup_page_download_and_restore(client, setup):
     )
     assert "Przywrócono dane" in flash(restored)
     assert client.get(setup["player_url"]).status_code == 200
+
+
+def test_end_of_season_with_competition_breakdown(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
+    query = f"career={setup['career']}"
+    end = client.get(f"/season-update?{query}&mode=end").text
+    assert "zapisz najpierw" in end  # bez wyników zespołu: tylko sumy
+    career = f"/careers/{setup['career']}"
+    for competition, extra in (
+        (setup["ekstraklasa"], {"league_position": "2"}),
+        (setup["ucl"], {"stage": "qf"}),
+    ):
+        client.post(
+            f"{career}/results",
+            data={"season": "2026/27", "competition_id": competition} | extra,
+        )
+    end = client.get(f"/season-update?{query}&mode=end").text
+    assert "Liga Mistrzów" in end and "Razem" in end
+    sid = re.search(r'name="m_(\d+)_', end).group(1)
+    response = client.post(
+        f"/season-update/end?{query}&season=2026/27",
+        data={
+            f"m_{sid}_{setup['ekstraklasa']}": "30",
+            f"g_{sid}_{setup['ekstraklasa']}": "10",
+            f"m_{sid}_{setup['ucl']}": "8",
+            f"g_{sid}_{setup['ucl']}": "6",
+            f"a_{sid}_{setup['ucl']}": "2",
+        },
+    )
+    assert "zmienione wiersze: 1" in flash(response)
+    page = client.get(url).text
+    assert "Liga Mistrzów: 8 M · 6 G · 2 A" in page
+    assert "W rozgrywkach" in page
+    assert ">38</td>" in page  # suma meczów sezonu
+
+    # król strzelców Ligi Mistrzów
+    ucl = client.get(f"/rankings/results?competition={setup['ucl']}").text
+    assert "Jan Kowalski" in ucl and ">6<" in ucl
+    cup = client.get(f"/rankings/results?competition={setup['cup']}").text
+    assert "Brak danych" in cup
+
+
+def test_edit_season_breakdown_overrides_totals(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, matches=5))
+    client.post(
+        f"/careers/{setup['career']}/results",
+        data={"season": "2026/27", "competition_id": setup["cup"], "stage": "sf"},
+    )
+    page = client.get(url).text
+    sid = re.search(r"\?season=(\d+)#edit-season", page).group(1)
+    assert f"m_edit_{setup['cup']}" in page
+    client.post(
+        f"{url}/seasons/{sid}",
+        data=season_form("2026/27", 18, 62, matches=99)
+        | {f"m_edit_{setup['cup']}": "4", f"g_edit_{setup['cup']}": "3"},
+    )
+    page = client.get(url).text
+    assert "Puchar Polski: 4 M · 3 G · 0 A" in page
+    assert ">99<" not in page
+
+
+def test_squad_page(client, setup):
+    url = setup["player_url"]
+    client.post(
+        f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000", goals=7)
+    )
+    page = client.get(f"/careers/{setup['career']}/squad").text
+    assert "Kadra 2026/27" in page and "Jan Kowalski" in page
+    assert "Najlepsi strzelcy" in page and "800.000 €" in page
+    assert "Napastnicy" in page
+    empty = client.get(f"/careers/{setup['career']}/squad?season=2030/31").text
+    assert "Kadra 2026/27" in empty  # nieznany sezon: ostatni
+    assert "kadra sezonu" in client.get(f"/careers/{setup['career']}").text

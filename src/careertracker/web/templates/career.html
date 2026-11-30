@@ -12,7 +12,7 @@
     <h1>{{ career.manager_name }}</h1>
     <div class="sub">{% if career.manager_country %}{{ flag(career.manager_country_code) }}{{ career.manager_country }} · {% endif %}FC {{ career.game }}{% if career.name %} · {{ career.name }}{% endif %}</div>
     <div class="club-line">{{ club(career.club_id, career.club_name, logo_url) }} <span class="muted small">od {{ career.club_since }}</span></div>
-    <div class="sub"><a href="/?career={{ career.id }}">Zawodnicy: {{ players_count }}</a> (w kadrze: {{ active_players }}) · <a href="/season-update?career={{ career.id }}">aktualizacja sezonu</a> · <a href="/rankings?career={{ career.id }}">rankingi</a></div>
+    <div class="sub"><a href="/?career={{ career.id }}">Zawodnicy: {{ players_count }}</a> (w kadrze: {{ active_players }}) · <a href="/careers/{{ career.id }}/squad">kadra sezonu</a> · <a href="/season-update?career={{ career.id }}">aktualizacja sezonu</a> · <a href="/rankings?career={{ career.id }}">rankingi</a></div>
   </div>
 </section>
 
@@ -59,6 +59,7 @@
     <h2>{{ b.season }}</h2>
     {% if b.club_id %}<span>{{ club(b.club_id, b.club_name, logo_url) }}</span>{% endif %}
     {% for t in b.trophies %}<span class="tag tag-gold">🏆 {{ t.competition_name }}</span>{% endfor %}
+    <a class="small season-link" href="/careers/{{ career.id }}/squad?season={{ b.season | urlencode }}">kadra sezonu →</a>
   </div>
   {% if b.results %}
   <div class="table-wrap"><table class="table results">

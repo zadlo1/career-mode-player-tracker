@@ -293,3 +293,59 @@ def delete_transfer(conn: sqlite3.Connection, player_id: int, transfer_id: int) 
     conn.execute(
         "DELETE FROM transfers WHERE id = ? AND player_id = ?", (transfer_id, player_id)
     )
+
+
+# ---------- statystyki w rozgrywkach ----------
+
+STATS_QUERY = """
+SELECT st.id, st.season_id, st.competition_id, st.matches, st.goals, st.assists,
+       l.name AS competition_name, l.type AS competition_type,
+       c.code AS competition_country_code
+FROM season_stats st
+JOIN competitions l ON l.id = st.competition_id
+LEFT JOIN countries c ON c.id = l.country_id
+"""
+STATS_ORDER = """
+ORDER BY CASE l.type WHEN 'league' THEN 0 WHEN 'cup' THEN 1
+         WHEN 'continental' THEN 2 ELSE 3 END, l.name
+"""
+
+
+def season_stats(conn: sqlite3.Connection, season_ids) -> dict:
+    """{id sezonu: [statystyki w rozgrywkach]} dla podanych sezonów."""
+    ids = list(season_ids)
+    if not ids:
+        return {}
+    marks = ", ".join("?" * len(ids))
+    rows = conn.execute(
+        f"{STATS_QUERY} WHERE st.season_id IN ({marks}) {STATS_ORDER}", ids
+    )
+    result = {}
+    for row in rows:
+        result.setdefault(row["season_id"], []).append(dict(row))
+    return result
+
+
+def all_season_stats(conn: sqlite3.Connection) -> list[dict]:
+    return [dict(r) for r in conn.execute(STATS_QUERY + STATS_ORDER)]
+
+
+def set_season_stats(conn: sqlite3.Connection, season_id: int, stats: dict) -> None:
+    """Zastępuje rozbicie sezonu: {id rozgrywek: (mecze, gole, asysty)}.
+
+    Puste rozbicie usuwa je i zostawia sumy w sezonie bez zmian; niepuste
+    przelicza sumy sezonu.
+    """
+    conn.execute("DELETE FROM season_stats WHERE season_id = ?", (season_id,))
+    if not stats:
+        return
+    conn.executemany(
+        "INSERT INTO season_stats (season_id, competition_id, matches, goals, assists) "
+        "VALUES (?, ?, ?, ?, ?)",
+        [(season_id, cid, *values) for cid, values in stats.items()],
+    )
+    totals = [sum(values[i] for values in stats.values()) for i in range(3)]
+    conn.execute(
+        "UPDATE seasons SET matches = ?, goals = ?, assists = ? WHERE id = ?",
+        (*totals, season_id),
+    )

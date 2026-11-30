@@ -11,6 +11,8 @@ from careertracker.domain import competitions as comp
 from careertracker.domain.leagues import LeagueIndex, history_periods, value_at
 from careertracker.domain.seasons import next_season, season_key
 from careertracker.services import catalog as svc
+from careertracker.services import squad
+from careertracker.services.potential import build_model
 from careertracker.web.deps import Conn, Logos, form_data
 from careertracker.web.templating import redirect, render
 
@@ -186,6 +188,41 @@ async def delete_career(request: Request, career_id: int, conn: Conn, logos_: Lo
         )
     cat.delete_career(conn, career_id)
     return redirect("/careers", f"Usunięto karierę {svc.career_label(career)}.")
+
+
+# ---------- kadra sezonu ----------
+
+
+@router.get("/{career_id}/squad", response_class=HTMLResponse)
+def squad_page(
+    request: Request, career_id: int, conn: Conn, logos_: Logos, season: str = ""
+):
+    career = _career_or_404(conn, career_id)
+    labels = sorted(repo.career_seasons(conn, career_id), key=season_key, reverse=True)
+    season = season if season in labels else (labels[0] if labels else "")
+    players = repo.list_players(conn, "p.career_id = ?", (career_id,))
+    ids = {p["id"] for p in players}
+    seasons = [s for s in repo.all_seasons(conn) if s["player_id"] in ids]
+    rows = squad.build_squad(players, seasons, season, build_model(conn))
+    stints = cat.career_clubs(conn, career_id)
+    club_id = value_at(stints, season, "club_id") if season else None
+    results = cat.list_results(
+        conn, "t.career_id = ? AND t.season = ?", (career_id, season)
+    )
+    context = {
+        "career": career,
+        "labels": labels,
+        "season": season,
+        "rows": rows,
+        "summary": squad.summarize(rows),
+        "club": cat.get_club(conn, club_id) if club_id else None,
+        "results": results,
+        "result_text": comp.result_text,
+        "is_trophy": comp.is_trophy,
+        "logo_url": logos_.url,
+        "group_labels": {0: "Bramkarze", 1: "Obrońcy", 2: "Pomocnicy", 3: "Napastnicy"},
+    }
+    return render(request, "squad.html", context)
 
 
 # ---------- kluby menedżera ----------

@@ -140,9 +140,13 @@ def update_competition(
 
 
 def competition_usage(conn: sqlite3.Connection, competition_id: int) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM team_results WHERE competition_id = ?", (competition_id,)
-    ).fetchone()[0]
+    """Ile wyników zespołu i statystyk zawodników jest w tych rozgrywkach."""
+    return sum(
+        conn.execute(
+            f"SELECT COUNT(*) FROM {table} WHERE competition_id = ?", (competition_id,)
+        ).fetchone()[0]
+        for table in ("team_results", "season_stats")
+    )
 
 
 def delete_competition(conn: sqlite3.Connection, competition_id: int) -> None:
