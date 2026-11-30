@@ -31,8 +31,15 @@ Instalacja uv na Windowsie:
 
 ## Uruchomienie
 
+Na Windowsie wystarczy dwukrotnie kliknąć `start.bat` w katalogu projektu: aplikacja
+wystartuje i otworzy się w przeglądarce. Okno konsoli trzeba zostawić otwarte, jego
+zamknięcie wyłącza aplikację. Wygodnie jest przypiąć skrót do `start.bat` na pulpicie
+albo na pasku zadań.
+
+Z terminala:
+
     uv sync
-    uv run careertracker
+    uv run careertracker --open
 
 Aplikacja działa pod adresem http://127.0.0.1:8000. Do pracy nad kodem:
 

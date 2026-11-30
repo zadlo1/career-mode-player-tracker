@@ -1,4 +1,6 @@
 import argparse
+import threading
+import webbrowser
 
 import uvicorn
 
@@ -16,7 +18,17 @@ def main() -> None:
         action="store_true",
         help="przeładowanie po zmianie kodu (do pracy nad aplikacją)",
     )
+    parser.add_argument(
+        "--open",
+        action="store_true",
+        help="otwiera aplikację w przeglądarce po uruchomieniu",
+    )
     args = parser.parse_args()
+
+    if args.open:
+        host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+        url = f"http://{host}:{args.port}"
+        threading.Timer(1.5, webbrowser.open, args=(url,)).start()
 
     uvicorn.run(
         "careertracker.web.app:app", host=args.host, port=args.port, reload=args.reload
