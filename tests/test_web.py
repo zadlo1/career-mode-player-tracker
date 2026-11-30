@@ -56,6 +56,7 @@ PAGES = [
     "/countries",
     "/countries?show=all",
     "/potential",
+    "/backup",
 ]
 
 
@@ -432,3 +433,79 @@ def test_player_trophy_cabinet(client, setup):
     assert "Puchar Polski</a></strong>" not in page  # 2027/28 nie był w kadrze
     ranking = client.get("/rankings").text
     assert "Najbardziej utytułowani" in ranking and "1× Ekstraklasa" in ranking
+
+
+def test_sale_in_transfers_removes_player_from_squad(client, setup):
+    url = setup["player_url"]
+    response = client.post(
+        f"{url}/transfers",
+        data={
+            "season": "2027/28",
+            "kind": "transfer",
+            "from_club_id": setup["lech"],
+            "to_club_id": setup["wisla"],
+            "fee_eur": "4.000.000",
+        },
+    )
+    assert "odszedł z kadry" in flash(response)
+    assert "odszedł do Wisła Kraków (2027/28)" in client.get("/?status=left").text
+
+
+def test_departure_in_edit_form_records_transfer_once(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
+    data = setup["player_form"] | {
+        "squad_status": "left",
+        "left_to_club_id": setup["wisla"],
+        "left_season": "2027/28",
+    }
+    response = client.post(url, data=data)
+    assert "dopisano transfer" in flash(response)
+    client.post(url, data=data)  # ponowny zapis nie dubluje transferu
+    assert len(re.findall(r"/transfers/\d+/delete", client.get(url).text)) == 1
+
+
+def test_season_update_departure_with_fee_and_club_change(client, setup):
+    url = setup["player_url"]
+    pid = url.rsplit("/", 1)[1]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
+    query = f"career={setup['career']}"
+    client.post(
+        f"/careers/{setup['career']}/clubs",
+        data={"club_id": setup["wisla"], "from_season": "2027/28"},
+    )
+    page = client.get(f"/season-update?{query}").text
+    assert "menedżer prowadzi" in page and "zostaje w Lech Poznań" in page
+
+    sold = {
+        "label": "2027/28",
+        f"status_{pid}": "left",
+        f"left_to_{pid}": setup["wisla"],
+        f"fee_{pid}": "3.000.000",
+    }
+    client.post(f"/season-update/start?{query}", data=sold)
+    player_page = client.get(url).text
+    assert "3.000.000 €" in player_page and "Transfer" in player_page
+
+
+def test_backup_page_download_and_restore(client, setup):
+    full = client.get("/backup/full.zip")
+    assert full.headers["content-type"] == "application/zip"
+    assert "attachment" in full.headers["content-disposition"]
+    assert client.get("/backup/csv.zip").status_code == 200
+    saved = client.post("/backup/now")
+    assert "Zapisano kopię" in flash(saved)
+    name = re.search(r"/backup/files/([^\"]+)", saved.text).group(1)
+    assert client.get(f"/backup/files/{name}").status_code == 200
+    assert client.get("/backup/files/..%2Fcareertracker.db").status_code == 404
+
+    client.post(f"{setup['player_url']}/delete", data={"confirm": "1"})
+    no_confirm = client.post("/backup/restore", files={"file": ("k.zip", full.content)})
+    assert no_confirm.status_code == 422
+    restored = client.post(
+        "/backup/restore",
+        data={"confirm": "1"},
+        files={"file": ("k.zip", full.content)},
+    )
+    assert "Przywrócono dane" in flash(restored)
+    assert client.get(setup["player_url"]).status_code == 200

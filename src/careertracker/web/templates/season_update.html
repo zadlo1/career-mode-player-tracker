@@ -22,12 +22,15 @@
   {% if not table.rows %}
   <p class="muted">W tej karierze nie ma zawodników w kadrze (wszyscy mają status odejścia).</p>
   {% else %}
-  <p class="muted small">Ostatni sezon tej kariery: {{ table.career_latest or "brak" }}. Wiek, OVR, wartość i pozycja są skopiowane z poprzedniego sezonu (wiek +1), statystyki startują od zera. Zawodnikom, którzy odeszli, ustaw status „Odszedł” albo „Emerytura”, a wypożyczonym „Wypożyczony” (zapisze się wypożyczenie, bez sezonu z wynikami).</p>
+  <p class="muted small">Ostatni sezon tej kariery: {{ table.career_latest or "brak" }}. Wiek, OVR, wartość i pozycja są skopiowane z poprzedniego sezonu (wiek +1), statystyki startują od zera. Zawodnikom, którzy odeszli, ustaw status „Odszedł” albo „Emerytura”, a wypożyczonym „Wypożyczony” (zapisze się wypożyczenie, bez sezonu z wynikami). Odejście z klubem docelowym zapisuje też transfer (z kwotą, jeśli ją podasz).</p>
+  {% if table.club_changed %}
+  <div class="notice">Od sezonu {{ table.suggested_label }} menedżer prowadzi <strong>{{ club_names[table.new_club_id] }}</strong> (wcześniej {{ club_names[table.previous_club_id] }}). Zawodnicy poprzedniego klubu mają domyślnie status „Odszedł” i zostają w {{ club_names[table.previous_club_id] }}. Tych, których zabierasz ze sobą, ustaw na „W kadrze”.</div>
+  {% endif %}
   <form method="post" action="/season-update/start?{{ query }}" class="form">
     <label class="narrow">Nowy sezon<input name="label" value="{{ form.label if form else table.suggested_label }}" placeholder="2027/28 lub 2027" required></label>
     <div class="table-wrap">
     <table class="table editable">
-      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd (odejście / wypożyczenie)</th><th>Poz.</th><th>Wiek</th><th>OVR</th><th>Wartość (€)</th><th>Uwagi</th></tr></thead>
+      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd (odejście / wypożyczenie)</th><th>Poz.</th><th>Wiek</th><th>OVR</th><th>Wartość (€)</th><th>Kwota transferu (€)</th><th>Uwagi</th></tr></thead>
       <tbody>
       {% for r in table.rows %}
       {% set pid = r.player_id %}
@@ -40,6 +43,7 @@
         <td><input class="w-num" type="number" min="14" max="50" name="age_{{ pid }}" value="{{ sent.get('age_' ~ pid, r.age if r.age is not none else '') }}" aria-label="Wiek"></td>
         <td><input class="w-num" type="number" min="0" max="99" name="ovr_{{ pid }}" value="{{ sent.get('ovr_' ~ pid, r.ovr if r.ovr is not none else '') }}" aria-label="OVR"></td>
         <td><input class="w-money" name="value_{{ pid }}" value="{{ sent.get('value_' ~ pid, r.value) }}" placeholder="3.000.000" aria-label="Wartość"></td>
+        <td><input class="w-money" name="fee_{{ pid }}" value="{{ sent.get('fee_' ~ pid, '') }}" placeholder="przy odejściu" aria-label="Kwota transferu"></td>
         <td class="sub">{{ r.note }}</td>
       </tr>
       {% endfor %}

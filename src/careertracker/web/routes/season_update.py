@@ -11,6 +11,7 @@ from careertracker.domain.leagues import value_at
 from careertracker.domain.positions import POSITIONS
 from careertracker.services import season_update as svc
 from careertracker.services.catalog import career_label
+from careertracker.services.transfers import record_departure
 from careertracker.web.deps import Conn, form_data
 from careertracker.web.templating import redirect, render
 
@@ -32,12 +33,20 @@ def _base(request: Request, conn, mode: str) -> dict:
 def _start_context(conn, context: dict) -> dict:
     career = context["career"]
     squad = repo.list_players(conn, "p.career_id = ?", (career["id"],))
-    table = svc.build_start_table(squad, repo.all_seasons(conn))
+    stints = cat.career_clubs(conn, career["id"])
+    clubs = cat.list_clubs(conn)
+    table = svc.build_start_table(
+        squad,
+        repo.all_seasons(conn),
+        club_of=lambda season: value_at(stints, season, "club_id"),
+        club_names={c["id"]: c["name"] for c in clubs},
+    )
     return context | {
         "table": table,
         "statuses": svc.STATUSES,
         "positions": POSITIONS,
-        "clubs": cat.list_clubs(conn),
+        "clubs": clubs,
+        "club_names": {c["id"]: c["name"] for c in clubs},
     }
 
 
@@ -83,16 +92,21 @@ async def save_start(request: Request, conn: Conn):
         return render(request, "season_update.html", context, status_code=422)
 
     career = context["career"]
+    stints = cat.career_clubs(conn, career["id"])
     label = form["label"].strip()
-    club_id = value_at(cat.career_clubs(conn, career["id"]), label, "club_id")
+    club_id = value_at(stints, label, "club_id")
     for pid, label, position, age, ovr, value in new_seasons:
         repo.add_season(conn, pid, repo.SeasonData(label, position, age, ovr, value))
-    for pid, status, left_to, left_season in status_updates:
+    for pid, status, left_to, left_season, fee in status_updates:
         if status == svc.STATUS_LOAN:
             transfer = repo.TransferData(left_season, "loan", club_id, left_to)
             repo.add_transfer(conn, pid, transfer)
-        else:
-            repo.set_player_status(conn, pid, status, left_to, left_season)
+            continue
+        repo.set_player_status(conn, pid, status, left_to, left_season)
+        if status == svc.STATUS_LEFT:
+            last = context["table"].last_by_player.get(pid)
+            from_club = value_at(stints, last, "club_id") if last else club_id
+            record_departure(conn, pid, left_season, from_club, left_to, fee)
 
     parts = []
     if new_seasons:

@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
 from careertracker.domain.leagues import CareerClubIndex, LeagueIndex
+from careertracker.domain.seasons import next_season
 from careertracker.services import players as svc
 from careertracker.services.catalog import (
     TRANSFER_KINDS,
@@ -20,6 +21,11 @@ from careertracker.services.potential import (
     build_model,
     model_summary,
     player_potentials,
+)
+from careertracker.services.transfers import (
+    apply_transfer,
+    career_club_at,
+    record_departure,
 )
 from careertracker.services.trophies import cabinet, trophies_by_player
 from careertracker.web.charts import ovr_chart, value_chart
@@ -254,9 +260,17 @@ async def update_player(
         )
     repo.update_player(conn, player_id, data)
     repo.set_player_status(conn, player_id, *status)
-    return redirect(
-        f"/players/{player_id}", f"Zapisano zmiany: {data.display_name or data.name}"
-    )
+    message = f"Zapisano zmiany: {data.display_name or data.name}"
+    new_status, left_to, left_season = status
+    if new_status == "left" and player["squad_status"] != "left" and left_to:
+        season = left_season or next_season(player["last_season"] or "")
+        if season:
+            from_club = career_club_at(
+                conn, data.career_id, player["last_season"] or season
+            )
+            if record_departure(conn, player_id, season, from_club, left_to):
+                message += " (dopisano transfer)"
+    return redirect(f"/players/{player_id}", message)
 
 
 @router.post("/players/{player_id}/delete", response_class=HTMLResponse)
@@ -424,10 +438,11 @@ async def add_transfer(
             transfer_form=form,
         )
     repo.add_transfer(conn, player_id, data)
-    return redirect(
-        f"/players/{player_id}#transfers",
-        f"Zapisano: {TRANSFER_KINDS[data.kind].lower()} ({data.season})",
-    )
+    message = f"Zapisano: {TRANSFER_KINDS[data.kind].lower()} ({data.season})"
+    change = apply_transfer(conn, player, data)
+    if change:
+        message += f", {change}"
+    return redirect(f"/players/{player_id}#transfers", message)
 
 
 @router.post("/players/{player_id}/transfers/{transfer_id}/delete")

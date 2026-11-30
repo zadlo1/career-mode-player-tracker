@@ -171,7 +171,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
         <label>Do klubu{{ club_select("to_club_id", clubs, tf.to_club_id, "-") }}</label>
         <label>Kwota (€)<input name="fee_eur" value="{{ tf.fee_eur or '' }}" placeholder="opcjonalnie" inputmode="numeric"></label>
       </div>
-      <p class="hint">Sprzedaż zawodnika zapisz też w statusie (Edytuj zawodnika → Odszedł), żeby nie pojawiał się w kadrze. Brakuje klubu? <a href="/clubs#add-club">Dodaj</a>.</p>
+      <p class="hint">Transfer z klubu kariery ustawia status „Odszedł”, a transfer do klubu kariery przywraca zawodnika do kadry. Brakuje klubu? <a href="/clubs#add-club">Dodaj</a>.</p>
       <button class="btn" type="submit">Zapisz transfer</button>
     </form>
   </details>

@@ -54,6 +54,7 @@ def form(**fields):
         "status_2": "retired",
         "status_3": "left",
         "left_to_3": "8",
+        "fee_3": "1.500.000",
         "status_4": "skip",
     }
     return base | fields
@@ -65,8 +66,8 @@ def test_process_start_form():
     assert errors == []
     assert new == [(1, "2027/28", "ST", 21, 72, 2_000_000)]
     assert statuses == [
-        (2, "retired", None, "2027/28"),
-        (3, "left", 8, "2026/27"),  # odszedł po swoim ostatnim sezonie
+        (2, "retired", None, "2027/28", None),
+        (3, "left", 8, "2026/27", 1_500_000),  # odszedł po swoim ostatnim sezonie
     ]
 
 
@@ -75,7 +76,7 @@ def test_loan_creates_no_season():
     sent = form(status_1="loan", left_to_1="8")
     new, statuses, errors = svc.process_start_form(sent, table, {8})
     assert errors == [] and new == []
-    assert (1, "loan", 8, "2027/28") in statuses
+    assert (1, "loan", 8, "2027/28", None) in statuses
     _, _, errors = svc.process_start_form(form(left_to_3="99"), table, {8})
     assert "klub docelowy" in errors[0]
 
@@ -89,6 +90,7 @@ def test_process_start_form_errors():
         ({"ovr_1": "120"}, "0-99"),
         ({"position_1": "GK"}, "bramkarz musi zostać bramkarzem"),
         ({"value_1": "dużo"}, "samymi cyframi"),
+        ({"fee_3": "1 mln"}, "kwotę transferu"),
         ({"label": "2026/27"}, "ma już zapisany sezon"),
         ({"status_4": "active"}, "Nowy: uzupełnij"),
     ]
@@ -133,3 +135,26 @@ def test_process_stats_form_saves_only_changes():
     assert svc.process_stats_form(sent, ROWS) == ([(3, 0, 0, 11)], [])
     _, errors = svc.process_stats_form({"matches_10": "x"}, ROWS)
     assert "liczbami" in errors[0]
+
+
+def test_manager_club_change_keeps_old_squad_at_old_club():
+    clubs = {"2025/26": 10, "2026/27": 10, "2027/28": 20}
+    table = svc.build_start_table(
+        SQUAD,
+        SEASONS,
+        club_of=lambda season: clubs.get(season),
+        club_names={10: "Lech", 20: "Arsenal"},
+    )
+    assert table.club_changed
+    assert (table.previous_club_id, table.new_club_id) == (10, 20)
+    rows = {r.name: r for r in table.rows}
+    assert rows["Napastnik"].status == svc.STATUS_LEFT
+    assert rows["Napastnik"].left_to_club_id == 10
+    assert "zostaje w Lech" in rows["Napastnik"].note
+    assert rows["Nowy"].status == svc.STATUS_ACTIVE  # nowy zawodnik to już nowy klub
+
+
+def test_no_club_change_keeps_squad():
+    table = svc.build_start_table(SQUAD, SEASONS, club_of=lambda season: 10)
+    assert not table.club_changed
+    assert {r.name: r.status for r in table.rows}["Napastnik"] == svc.STATUS_ACTIVE

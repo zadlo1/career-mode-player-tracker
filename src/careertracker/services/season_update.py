@@ -1,5 +1,6 @@
 """Aktualizacja sezonu całej kadry: początek (nowy sezon) i koniec (statystyki)."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from careertracker.domain.money import format_plain_money, parse_money
@@ -31,6 +32,7 @@ class StartRow:
     value: str
     note: str
     left_to_club_id: int | None = None
+    fee: str = ""
 
 
 @dataclass
@@ -40,6 +42,16 @@ class StartTable:
     last_by_player: dict
     labels_by_player: dict
     positions: dict  # aktualna pozycja zawodnika
+    new_club_id: int | None = None  # klub kariery w proponowanym nowym sezonie
+    previous_club_id: int | None = None  # klub kariery w ostatnim sezonie kariery
+
+    @property
+    def club_changed(self) -> bool:
+        return (
+            self.previous_club_id is not None
+            and self.new_club_id is not None
+            and self.previous_club_id != self.new_club_id
+        )
 
     @property
     def suggested_label(self) -> str:
@@ -50,13 +62,24 @@ def _sort_key(position: str, name: str):
     return position_sort_key(position), name.lower()
 
 
-def build_start_table(squad: list[dict], seasons: list[dict]) -> StartTable:
+def build_start_table(
+    squad: list[dict],
+    seasons: list[dict],
+    club_of: Callable[[str], int | None] | None = None,
+    club_names: dict | None = None,
+) -> StartTable:
     """Tabela początku sezonu dla zawodników kariery bez statusu odejścia.
 
     Zawodnicy z sezonami dostają propozycję na bazie ostatniego sezonu (wiek +1);
     ci, którzy nie grali w ostatnim sezonie kariery, domyślnie "odeszli". Nowi
     zawodnicy (bez sezonów) muszą mieć uzupełniony wiek i OVR.
+
+    ``club_of(sezon)`` zwraca klub kariery w sezonie. Jeśli menedżer od nowego
+    sezonu prowadzi inny klub, zawodnicy starego klubu domyślnie w nim zostają
+    (status "Odszedł" z klubem docelowym = stary klub).
     """
+    club_of = club_of or (lambda season: None)
+    club_names = club_names or {}
     ids = {p["id"] for p in squad}
     last_by_player, labels_by_player = {}, {}
     for s in seasons:
@@ -71,6 +94,9 @@ def build_start_table(squad: list[dict], seasons: list[dict]) -> StartTable:
         (last_by_player[p["id"]] for p in active if p["id"] in last_by_player),
         default=None,
     )
+
+    suggested = next_season(career_latest) if career_latest else ""
+    new_club = club_of(suggested) if suggested else None
 
     continuing, new = [], []
     for p in active:
@@ -90,16 +116,25 @@ def build_start_table(squad: list[dict], seasons: list[dict]) -> StartTable:
             )
             continue
         stayed = last == career_latest
+        old_club = club_of(last)
+        moved = stayed and new_club is not None and old_club not in (None, new_club)
+        note = "" if stayed else f"ostatni sezon: {last}, więc domyślnie odszedł"
+        if moved:
+            note = (
+                f"menedżer zmienił klub, więc zostaje w "
+                f"{club_names.get(old_club, 'starym klubie')}"
+            )
         continuing.append(
             StartRow(
                 p["id"],
                 p["shown_name"],
-                STATUS_ACTIVE if stayed else STATUS_LEFT,
+                STATUS_ACTIVE if stayed and not moved else STATUS_LEFT,
                 p["position"],
                 None if p["age"] is None else min(p["age"] + 1, 50),
                 p["ovr"],
                 format_plain_money(p["value_eur"]),
-                "" if stayed else f"ostatni sezon: {last}, więc domyślnie odszedł",
+                note,
+                old_club if moved else None,
             )
         )
 
@@ -107,7 +142,15 @@ def build_start_table(squad: list[dict], seasons: list[dict]) -> StartTable:
         new, key=lambda r: _sort_key(r.position, r.name)
     )
     positions = {p["id"]: p["position"] for p in squad}
-    return StartTable(rows, career_latest, last_by_player, labels_by_player, positions)
+    return StartTable(
+        rows,
+        career_latest,
+        last_by_player,
+        labels_by_player,
+        positions,
+        new_club_id=new_club,
+        previous_club_id=club_of(career_latest) if career_latest else None,
+    )
 
 
 def _field(form: dict, name: str, player_id: int) -> str:
@@ -118,7 +161,7 @@ def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
     """Sprawdza formularz i zwraca (nowe_sezony, zmiany_statusu, błędy).
 
     nowe_sezony: krotki (id, sezon, pozycja, wiek, OVR, wartość); klub to klub kariery
-    zmiany_statusu: krotki (id, status, id klubu docelowego, sezon odejścia);
+    zmiany_statusu: krotki (id, status, id klubu docelowego, sezon odejścia, kwota);
     status "loan" to wypożyczenie na nowy sezon (bez sezonu z wynikami)
     """
     errors, new_seasons, status_updates = [], [], []
@@ -148,8 +191,15 @@ def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
             if left_to and (not left_to.isdigit() or int(left_to) not in clubs):
                 errors.append(f"{name}: wybierz klub docelowy z listy.")
                 continue
+            fee = None
+            if status == STATUS_LEFT:
+                try:
+                    fee = parse_money(_field(form, "fee", pid))
+                except ValueError:
+                    errors.append(f"{name}: kwotę transferu wpisz samymi cyframi.")
+                    continue
             status_updates.append(
-                (pid, status, int(left_to) if left_to else None, left_season)
+                (pid, status, int(left_to) if left_to else None, left_season, fee)
             )
             continue
 
