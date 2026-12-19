@@ -21,6 +21,17 @@ FLASH_COOKIE = "flash"
 templates = Jinja2Templates(directory=WEB_DIR / "templates")
 
 
+STATIC_DIR = WEB_DIR / "static"
+
+
+def asset_url(path: str) -> str:
+    """Adres pliku statycznego z wersją (czas zmiany), żeby po aktualizacji aplikacji
+    przeglądarka nie używała starego CSS/JS z pamięci podręcznej."""
+    file = STATIC_DIR / path
+    version = file.stat().st_mtime_ns if file.exists() else 0
+    return f"/static/{path}?v={version}"
+
+
 def flag_url(code) -> str | None:
     if not code or code not in COUNTRIES:
         return None
@@ -55,6 +66,7 @@ env.filters.update(
     options=_options,
 )
 env.globals.update(
+    asset_url=asset_url,
     version=__version__,
     POSITIONS=POSITIONS,
     COUNTRY_CODES=CODES,

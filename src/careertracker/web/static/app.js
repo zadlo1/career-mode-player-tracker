@@ -90,7 +90,85 @@
     sortBy(tbody, th.cellIndex, kind, direction);
   }
 
+  // ---------- wyszukiwanie w długich listach wyboru (select.searchable) ----------
+  //
+  // Nad listą pojawia się pole "Szukaj…": wpisany tekst filtruje pozycje (bez
+  // względu na wielkość liter i polskie znaki) i od razu wybiera pierwszą pasującą.
+
+  function normalize(text) {
+    return text
+      .toLowerCase()
+      .replace(/ł/g, "l")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function filterSelect(select, query) {
+    const wanted = normalize(query.trim());
+    let first = null;
+    Array.from(select.options).forEach((option) => {
+      if (!option.value) {
+        option.hidden = false; // "Wybierz…" / "Brak" zostaje zawsze
+        return;
+      }
+      const match = !wanted || normalize(option.textContent).includes(wanted);
+      option.hidden = !match;
+      if (match && first === null) first = option;
+    });
+    select.querySelectorAll("optgroup").forEach((group) => {
+      group.hidden = Array.from(group.children).every((option) => option.hidden);
+    });
+    const current = select.selectedOptions[0];
+    if (wanted && first && (!current || current.hidden || !current.value)) {
+      select.value = first.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  function enhanceSelect(select) {
+    if (select.dataset.searchReady) return;
+    select.dataset.searchReady = "1";
+    const input = document.createElement("input");
+    input.type = "search";
+    input.className = "select-search";
+    input.placeholder = "Szukaj…";
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "Szukaj na liście");
+    input.addEventListener("input", () => filterSelect(select, input.value));
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") event.preventDefault(); // nie wysyłaj formularza
+    });
+    select.parentNode.insertBefore(input, select);
+  }
+
+  // ---------- klub kariery jako domyślny klub pochodzenia ----------
+
+  function careerDefaults(form) {
+    try {
+      return JSON.parse(form.dataset.careerClubs || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  document.addEventListener("change", (event) => {
+    const career = event.target.closest && event.target.closest("form[data-career-clubs] select[name=career_id]");
+    if (!career) return;
+    const form = career.form;
+    const origin = form.querySelector("select[name=origin_club_id]");
+    if (!origin) return;
+    const clubs = careerDefaults(form);
+    const previous = form.dataset.originDefault || "";
+    // podmieniamy tylko podpowiedź, a nie klub wybrany ręcznie
+    if (origin.value === "" || origin.value === previous) {
+      const next = String(clubs[career.value] ?? "");
+      origin.value = next;
+      form.dataset.originDefault = next;
+    }
+  });
+
   function prepare(root) {
+    root.querySelectorAll("select.searchable").forEach(enhanceSelect);
     root.querySelectorAll("table.sortable th[data-sort]").forEach((th) => {
       th.tabIndex = 0;
       th.title = th.title || "Kliknij, żeby sortować (kolejne kliknięcia zmieniają kierunek i wyłączają sortowanie)";

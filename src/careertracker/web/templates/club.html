@@ -37,7 +37,7 @@
   <form method="post" action="/clubs/{{ club.id }}/leagues" class="inline-form">
     <label>Od sezonu<input name="from_season" value="{{ lf.from_season or '' }}" placeholder="2027/28" required></label>
     <label>gra w lidze
-      <select name="league_id" required><option value="">Wybierz ligę</option>{% for lg in leagues %}<option value="{{ lg.id }}"{% if lf.league_id == lg.id|string %} selected{% endif %}>{{ lg.name }} ({{ lg.country_name }})</option>{% endfor %}</select>
+      <select name="league_id" class="searchable" required><option value="">Wybierz ligę</option>{% for lg in leagues %}<option value="{{ lg.id }}"{% if lf.league_id == lg.id|string %} selected{% endif %}>{{ lg.name }} ({{ lg.country_name }})</option>{% endfor %}</select>
     </label>
     <button class="btn" type="submit">Zapisz zmianę ligi</button>
   </form>

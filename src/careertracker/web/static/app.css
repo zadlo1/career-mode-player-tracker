@@ -141,6 +141,7 @@ input, select {
   font-size: 14px;
 }
 input[type="checkbox"] { width: auto; }
+.select-search { padding: 5px 10px; font-size: 13px; border-style: dashed; }
 input[type="file"] { padding: 5px; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 

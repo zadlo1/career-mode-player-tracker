@@ -686,7 +686,8 @@ def test_game_potential_replaces_estimate(client, setup):
     client.post(f"{url}/seasons", data=season_form("2027/28", 19, 66))
     page = client.get(url).text
     assert "Potencjał z gry" in page and ">88<" in page
-    assert "z gry" in page and "W pozostałych POT to szacunek" in page
+    assert "Część sezonów ma potencjał wpisany z gry" in page
+    assert '<div class="sub share">z gry</div>' not in page
     squad = client.get(f"/careers/{setup['career']}/squad?season=2026/27").text
     assert 'data-value="88"' in squad
     # FC 26: kolumna POT w aktualizacji sezonu, bo POT był już wpisany
@@ -714,3 +715,23 @@ def test_season_update_shows_potential_column_from_fc27(client, world):
     assert 'name="potential_' in page
     old = client.get(f"/season-update?career={world['career']}").text
     assert 'name="potential_' not in old
+
+
+def test_versioned_assets_and_searchable_lists(client, setup):
+    page = client.get("/players").text
+    assert re.search(r"/static/app\.css\?v=\d+", page)
+    assert re.search(r"/static/app\.js\?v=\d+", page)
+    assert 'name="nationality_id" class="searchable"' in page
+    assert 'name="origin_club_id" class="searchable"' in page
+    assert "enhanceSelect" in client.get("/static/app.js").text
+
+
+def test_add_player_form_defaults_origin_to_career_club(client, setup):
+    page = client.get("/players").text
+    assert f'data-origin-default="{setup["lech"]}"' in page
+    assert re.search(rf'<option value="{setup["lech"]}" selected>Lech Poznań', page)
+
+
+def test_season_update_message_for_career_without_players(client, world):
+    page = client.get(f"/season-update?career={world['career']}").text
+    assert "nie ma jeszcze zawodników" in page

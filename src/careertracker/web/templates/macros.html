@@ -37,8 +37,8 @@
 {% if items %}<div class="errors" role="alert">{% for e in items %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
 {%- endmacro %}
 
-{% macro select(name, options, selected, placeholder=None, required=False, id=None) -%}
-<select name="{{ name }}"{% if id %} id="{{ id }}"{% endif %}{% if required %} required{% endif %}>
+{% macro select(name, options, selected, placeholder=None, required=False, id=None, searchable=False) -%}
+<select name="{{ name }}"{% if id %} id="{{ id }}"{% endif %}{% if required %} required{% endif %}{% if searchable %} class="searchable"{% endif %}>
   {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
   {% for value, label in options %}
   <option value="{{ value }}"{% if selected is not none and value|string == selected|string %} selected{% endif %}>{{ label }}</option>
@@ -47,11 +47,11 @@
 {%- endmacro %}
 
 {% macro country_select(name, countries, selected, placeholder="Wybierz państwo", required=False) -%}
-{{ select(name, countries | options("id", "name"), selected, placeholder, required) }}
+{{ select(name, countries | options("id", "name"), selected, placeholder, required, searchable=True) }}
 {%- endmacro %}
 
 {% macro club_select(name, clubs, selected, placeholder="Wybierz klub", required=False) -%}
-<select name="{{ name }}"{% if required %} required{% endif %}>
+<select name="{{ name }}" class="searchable"{% if required %} required{% endif %}>
   {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
   {% for c in clubs %}
   <option value="{{ c.id }}"{% if selected is not none and c.id|string == selected|string %} selected{% endif %}>{{ c.name }} ({{ c.country_name }})</option>
@@ -60,7 +60,7 @@
 {%- endmacro %}
 
 {% macro competition_select(name, competitions, types, selected, placeholder="Wybierz rozgrywki", only=None) -%}
-<select name="{{ name }}" required>
+<select name="{{ name }}" class="searchable" required>
   {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
   {% for type, label in types.items() if not only or type in only %}
   {% set items = competitions | selectattr("type", "equalto", type) | list %}
