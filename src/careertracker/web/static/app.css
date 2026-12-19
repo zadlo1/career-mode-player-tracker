@@ -118,7 +118,10 @@ details.card[open] > summary { margin-bottom: 12px; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form + .form { margin-top: 16px; }
 .inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
-.grid2, .grid3, .grid5 { display: grid; gap: 12px; }
+.inline-form .btn { align-self: flex-end; }
+.table-wrap + .inline-form, .table-wrap + .form { margin-top: 14px; }
+.grid2, .grid3, .grid5, .grid6 { display: grid; gap: 12px; }
+.grid6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -394,12 +397,12 @@ code {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .filters { position: static; }
   .charts { grid-template-columns: 1fr; }
-  .grid5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid5, .grid6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 560px) {
   .topbar { justify-content: space-between; padding: 10px 16px; }
   .nav { order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
   .container { padding: 16px; }
-  .grid2, .grid3, .grid5, .stats, .stats.stats-4 { grid-template-columns: minmax(0, 1fr); }
+  .grid2, .grid3, .grid5, .grid6, .stats, .stats.stats-4 { grid-template-columns: minmax(0, 1fr); }
 }

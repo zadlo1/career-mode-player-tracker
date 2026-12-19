@@ -94,11 +94,12 @@
 {% endmacro %}
 
 {% macro season_fields(f, positions, goals_label) %}
-<div class="grid5">
+<div class="grid6">
   <label>Sezon<input name="season" value="{{ f.season or '' }}" placeholder="2026/27 lub 2026" required></label>
   <label>Pozycja{{ select("position", positions | zip_self, f.position, required=True) }}</label>
   <label>Wiek<input name="age" type="number" min="14" max="50" value="{{ f.age if f.age is not none else '' }}" required></label>
   <label>OVR<input name="ovr" type="number" min="0" max="99" value="{{ f.ovr if f.ovr is not none else '' }}" required></label>
+  <label title="W FC 27 i nowszych potencjał widać w grze. Puste pole = szacunek aplikacji.">POT (z gry, opcjonalnie)<input name="potential" type="number" min="1" max="99" value="{{ f.potential if f.potential is defined and f.potential is not none else '' }}" placeholder="puste = szacunek"></label>
   {% set v = f.value_eur if f.value_eur is defined else f.value %}
   <label>Wartość (€)<input name="value_eur" value="{{ (v | plain_money) if v is number else (v or '') }}" placeholder="3.000.000" inputmode="numeric"></label>
 </div>

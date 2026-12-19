@@ -90,6 +90,7 @@ def test_suggest_next_season():
         "position": "CM",
         "age": 21,
         "ovr": 71,
+        "potential": None,
         "value": "3.000.000",
     }
 
@@ -182,3 +183,28 @@ def test_season_form_errors(change, message):
     data, errors = svc.parse_season_form(SEASON_FORM | change, ["ST"])
     assert data is None
     assert message in " ".join(errors)
+
+
+def test_season_form_with_game_potential():
+    data, errors = svc.parse_season_form(SEASON_FORM | {"potential": "84"}, ["ST"])
+    assert errors == [] and data.potential == 84
+    assert svc.parse_season_form(SEASON_FORM, ["ST"])[0].potential is None
+    for bad, message in (
+        ("65", "niższy niż OVR"),
+        ("120", "od 1 do 99"),
+        ("x", "od 1 do 99"),
+    ):
+        _, errors = svc.parse_season_form(SEASON_FORM | {"potential": bad}, ["ST"])
+        assert message in errors[0], bad
+
+
+def test_suggestion_keeps_last_potential():
+    last = {
+        "season": "2026/27",
+        "position": "CM",
+        "age": 20,
+        "ovr": 71,
+        "value_eur": None,
+        "potential": 85,
+    }
+    assert svc.suggest_next_season([last], "CB")["potential"] == 85

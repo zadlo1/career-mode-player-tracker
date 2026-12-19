@@ -55,7 +55,10 @@ def build_squad(
             current
             | {
                 "player": p,
-                "pot": estimate["pot"] if estimate else None,
+                "pot": current.get("potential")
+                if current.get("potential") is not None
+                else (estimate["pot"] if estimate else None),
+                "pot_from_game": current.get("potential") is not None,
                 "group_order": position_sort_key(current["position"]),
             }
         )

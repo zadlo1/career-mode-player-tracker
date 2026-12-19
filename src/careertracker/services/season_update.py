@@ -6,6 +6,10 @@ from dataclasses import dataclass
 from careertracker.domain.money import format_plain_money, parse_money
 from careertracker.domain.positions import POSITIONS, position_sort_key
 from careertracker.domain.seasons import is_valid_season, next_season
+from careertracker.services.players import parse_potential
+
+# Od tej części gry potencjał jest widoczny w grze, więc wpisuje się go ręcznie.
+VISIBLE_POTENTIAL_GAME = 27
 
 STATUS_ACTIVE = "active"
 STATUS_LEFT = "left"
@@ -33,6 +37,7 @@ class StartRow:
     note: str
     left_to_club_id: int | None = None
     fee: str = ""
+    potential: int | None = None
 
 
 @dataclass
@@ -135,6 +140,7 @@ def build_start_table(
                 format_plain_money(p["value_eur"]),
                 note,
                 old_club if moved else None,
+                potential=p.get("potential"),
             )
         )
 
@@ -160,7 +166,8 @@ def _field(form: dict, name: str, player_id: int) -> str:
 def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
     """Sprawdza formularz i zwraca (nowe_sezony, zmiany_statusu, błędy).
 
-    nowe_sezony: krotki (id, sezon, pozycja, wiek, OVR, wartość); klub to klub kariery
+    nowe_sezony: krotki (id, sezon, pozycja, wiek, OVR, wartość, POT z gry albo None);
+    klub to klub kariery
     zmiany_statusu: krotki (id, status, id klubu docelowego, sezon odejścia, kwota);
     status "loan" to wypożyczenie na nowy sezon (bez sezonu z wynikami)
     """
@@ -240,7 +247,13 @@ def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
             errors.append(f"{name}: ma już zapisany sezon {label}.")
             continue
 
-        new_seasons.append((pid, label, position, age, ovr, value))
+        pot_errors = []
+        potential = parse_potential(_field(form, "potential", pid), ovr, pot_errors)
+        if pot_errors:
+            errors.extend(f"{name}: {e}" for e in pot_errors)
+            continue
+
+        new_seasons.append((pid, label, position, age, ovr, value, potential))
 
     if not errors and not new_seasons and not status_updates:
         errors.append(

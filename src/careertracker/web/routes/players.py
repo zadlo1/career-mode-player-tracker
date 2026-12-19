@@ -185,6 +185,8 @@ def _player_context(
     ):
         s["estimate"] = estimate
         s["pot"] = estimate["pot"] if estimate else None
+        if s.get("potential") is not None:
+            s["pot"] = s["potential"]  # POT z gry ma pierwszeństwo przed szacunkiem
 
     edit_season = next((s for s in seasons if s["id"] == edit_season_id), None)
     if edit_season is None and seasons:

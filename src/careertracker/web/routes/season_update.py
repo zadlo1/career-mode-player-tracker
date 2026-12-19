@@ -42,8 +42,15 @@ def _start_context(conn, context: dict) -> dict:
         club_of=lambda season: value_at(stints, season, "club_id"),
         club_names={c["id"]: c["name"] for c in clubs},
     )
+    career_seasons = [
+        s for s in repo.all_seasons(conn) if s["career_id"] == career["id"]
+    ]
+    show_potential = career["game"] >= svc.VISIBLE_POTENTIAL_GAME or any(
+        s["potential"] is not None for s in career_seasons
+    )
     return context | {
         "table": table,
+        "show_potential": show_potential,
         "statuses": svc.STATUSES,
         "positions": POSITIONS,
         "clubs": clubs,
@@ -111,8 +118,9 @@ async def save_start(request: Request, conn: Conn):
     stints = cat.career_clubs(conn, career["id"])
     label = form["label"].strip()
     club_id = value_at(stints, label, "club_id")
-    for pid, label, position, age, ovr, value in new_seasons:
-        repo.add_season(conn, pid, repo.SeasonData(label, position, age, ovr, value))
+    for pid, label, position, age, ovr, value, potential in new_seasons:
+        data = repo.SeasonData(label, position, age, ovr, value, potential=potential)
+        repo.add_season(conn, pid, data)
     for pid, status, left_to, left_season, fee in status_updates:
         if status == svc.STATUS_LOAN:
             transfer = repo.TransferData(left_season, "loan", club_id, left_to)

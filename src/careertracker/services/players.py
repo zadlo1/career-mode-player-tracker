@@ -128,6 +128,7 @@ def suggest_next_season(seasons: list[dict], default_position: str) -> dict:
             "position": default_position,
             "age": 18,
             "ovr": 60,
+            "potential": None,
             "value": "",
         }
     last = seasons[-1]
@@ -136,6 +137,7 @@ def suggest_next_season(seasons: list[dict], default_position: str) -> dict:
         "position": last["position"] or default_position,
         "age": min(last["age"] + 1, 50) if last["age"] is not None else 18,
         "ovr": last["ovr"] if last["ovr"] is not None else 60,
+        "potential": last.get("potential"),
         "value": format_plain_money(last["value_eur"]),
     }
 
@@ -239,6 +241,7 @@ def parse_season_form(
         _int({k: form.get(k) or "0"}, k, label, 0, 999, errors)
         for k, label in (("matches", "Mecze"), ("goals", "Gole"), ("assists", "Asysty"))
     ]
+    potential = parse_potential(_text(form, "potential"), ovr, errors)
     try:
         value = parse_money(form.get("value_eur"))
     except ValueError:
@@ -246,4 +249,17 @@ def parse_season_form(
         value = None
     if errors:
         return None, errors
-    return SeasonData(season, position, age, ovr, value, *stats), []
+    return SeasonData(season, position, age, ovr, value, *stats, potential), []
+
+
+def parse_potential(text: str, ovr: int | None, errors: list, prefix: str = ""):
+    """POT z gry (opcjonalny): liczba 1-99, nie mniejsza niż OVR."""
+    if not text:
+        return None
+    if not text.isdigit() or not 1 <= int(text) <= 99:
+        errors.append(f"{prefix}POT: liczba od 1 do 99 (albo puste pole).")
+        return None
+    if ovr is not None and int(text) < ovr:
+        errors.append(f"{prefix}POT nie może być niższy niż OVR.")
+        return None
+    return int(text)

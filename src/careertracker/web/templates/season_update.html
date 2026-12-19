@@ -30,7 +30,7 @@
     <label class="narrow">Nowy sezon<input name="label" value="{{ form.label if form else table.suggested_label }}" placeholder="2027/28 lub 2027" required></label>
     <div class="table-wrap">
     <table class="table editable">
-      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd (odejście / wypożyczenie)</th><th>Poz.</th><th>Wiek</th><th>OVR</th><th>Wartość (€)</th><th>Kwota transferu (€)</th><th>Uwagi</th></tr></thead>
+      <thead><tr><th>Zawodnik</th><th>Status</th><th>Dokąd (odejście / wypożyczenie)</th><th>Poz.</th><th>Wiek</th><th>OVR</th>{% if show_potential %}<th title="Potencjał z gry">POT</th>{% endif %}<th>Wartość (€)</th><th>Kwota transferu (€)</th><th>Uwagi</th></tr></thead>
       <tbody>
       {% for r in table.rows %}
       {% set pid = r.player_id %}
@@ -42,6 +42,7 @@
         <td>{{ select("position_" ~ pid, positions | zip_self, sent.get("position_" ~ pid, r.position)) }}</td>
         <td><input class="w-num" type="number" min="14" max="50" name="age_{{ pid }}" value="{{ sent.get('age_' ~ pid, r.age if r.age is not none else '') }}" aria-label="Wiek"></td>
         <td><input class="w-num" type="number" min="0" max="99" name="ovr_{{ pid }}" value="{{ sent.get('ovr_' ~ pid, r.ovr if r.ovr is not none else '') }}" aria-label="OVR"></td>
+        {% if show_potential %}<td><input class="w-num" type="number" min="1" max="99" name="potential_{{ pid }}" value="{{ sent.get('potential_' ~ pid, r.potential if r.potential is not none else '') }}" aria-label="POT"></td>{% endif %}
         <td><input class="w-money" name="value_{{ pid }}" value="{{ sent.get('value_' ~ pid, r.value) }}" placeholder="3.000.000" aria-label="Wartość"></td>
         <td><input class="w-money" name="fee_{{ pid }}" value="{{ sent.get('fee_' ~ pid, '') }}" placeholder="przy odejściu" aria-label="Kwota transferu"></td>
         <td class="sub">{{ r.note }}</td>
