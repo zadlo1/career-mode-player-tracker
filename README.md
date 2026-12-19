@@ -61,8 +61,13 @@ Przy każdym uruchomieniu (najwyżej raz dziennie) aplikacja zapisuje pełną ko
 pobrać pełną kopię albo tabele w CSV i przywrócić dane z pliku `.zip` lub `.db`
 (przed przywróceniem zapisuje się kopia obecnego stanu).
 
-## Szacowanie potencjału
-POT (szac.) łączy dwa źródła:
+## Potencjał
+Od FC 27 potencjał jest widoczny w grze: wpisuje się go w polu POT przy sezonie albo
+w aktualizacji sezonu (kolumna POT pojawia się dla karier w FC 27+ i w karierach,
+w których POT był już wpisany). Wpisany POT ma pierwszeństwo przed szacunkiem.
+
+### Szacowanie (starsze części gry i sezony bez POT)
+Szacunek łączy dwa źródła:
 1. **wzór z gry**: różnica POT - OVR z wieku, OVR i wartości, dopasowana do ok. 14 tys.
    zawodników FC 26 (`tools/fit_potential_model.py`), z poprawką za tempo rozwoju,
 2. **historię Twojej bazy**: zawodnicy, którzy skończyli rozwój (sezon w wieku 26+),

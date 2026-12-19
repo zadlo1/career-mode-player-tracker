@@ -126,7 +126,16 @@ def ovr_chart(seasons: list[dict]) -> Markup | None:
             Series(
                 pot,
                 "pot",
-                titles=[title(s, "szac. potencjał", s.get("pot")) for s in rated],
+                titles=[
+                    title(
+                        s,
+                        "potencjał"
+                        if s.get("potential") is not None
+                        else "szac. potencjał",
+                        s.get("pot"),
+                    )
+                    for s in rated
+                ],
                 dashed=True,
             )
         )

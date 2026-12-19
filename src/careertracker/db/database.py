@@ -172,7 +172,12 @@ def _migration_3(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE players ADD COLUMN is_academy INTEGER NOT NULL DEFAULT 0")
 
 
-MIGRATIONS = [_migration_1, _migration_2, _migration_3]
+def _migration_4(conn: sqlite3.Connection) -> None:
+    """Potencjał z gry (od FC 27 widoczny w grze). Puste = szacunek aplikacji."""
+    conn.execute("ALTER TABLE seasons ADD COLUMN potential INTEGER")
+
+
+MIGRATIONS = [_migration_1, _migration_2, _migration_3, _migration_4]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

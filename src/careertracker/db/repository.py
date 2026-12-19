@@ -24,6 +24,7 @@ SEASON_FIELDS = (
     "matches",
     "goals",
     "assists",
+    "potential",
 )
 
 
@@ -55,6 +56,7 @@ class SeasonData:
     matches: int = 0
     goals: int = 0
     assists: int = 0
+    potential: int | None = None  # POT z gry (FC 27+); None = szacunek aplikacji
 
 
 def _values(data, fields) -> list:
@@ -75,7 +77,8 @@ SELECT p.id, p.name,
        p.origin_club_id, ok.name AS origin_club,
        p.is_favorite, p.is_generated, p.is_academy, p.squad_status,
        p.left_to_club_id, lk.name AS left_to_club, p.left_season,
-       ls.season AS last_season, ls.age, ls.ovr, ls.value_eur, pk.peak_age,
+       ls.season AS last_season, ls.age, ls.ovr, ls.value_eur,
+       ls.potential, pk.peak_age,
        agg.max_ovr, agg.max_value, agg.seasons_count,
        COALESCE(agg.matches, 0) AS matches,
        COALESCE(agg.goals, 0) AS goals,
@@ -160,7 +163,7 @@ def set_player_status(
 
 SEASON_COLUMNS = """
 s.id, s.player_id, p.career_id, s.season, s.position, s.age,
-s.ovr, s.value_eur, s.matches, s.goals, s.assists
+s.ovr, s.value_eur, s.matches, s.goals, s.assists, s.potential
 """
 SEASON_FROM = "FROM seasons s JOIN players p ON p.id = s.player_id"
 

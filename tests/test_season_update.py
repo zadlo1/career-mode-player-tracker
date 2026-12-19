@@ -64,7 +64,7 @@ def test_process_start_form():
     table = svc.build_start_table(SQUAD, SEASONS)
     new, statuses, errors = svc.process_start_form(form(), table, {8})
     assert errors == []
-    assert new == [(1, "2027/28", "ST", 21, 72, 2_000_000)]
+    assert new == [(1, "2027/28", "ST", 21, 72, 2_000_000, None)]
     assert statuses == [
         (2, "retired", None, "2027/28", None),
         (3, "left", 8, "2026/27", 1_500_000),  # odszedł po swoim ostatnim sezonie
@@ -158,3 +158,13 @@ def test_no_club_change_keeps_squad():
     table = svc.build_start_table(SQUAD, SEASONS, club_of=lambda season: 10)
     assert not table.club_changed
     assert {r.name: r.status for r in table.rows}["Napastnik"] == svc.STATUS_ACTIVE
+
+
+def test_start_form_with_game_potential():
+    squad = [dict(p, potential=80 if p["id"] == 1 else None) for p in SQUAD]
+    table = svc.build_start_table(squad, SEASONS)
+    assert {r.name: r.potential for r in table.rows}["Napastnik"] == 80
+    new, _, errors = svc.process_start_form(form(potential_1="82"), table, {8})
+    assert errors == [] and new[0][-1] == 82
+    _, _, errors = svc.process_start_form(form(potential_1="60"), table, {8})
+    assert "Napastnik: POT nie może być niższy niż OVR." in errors

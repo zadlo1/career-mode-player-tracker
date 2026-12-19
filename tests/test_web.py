@@ -678,3 +678,39 @@ def test_htmx_filters_return_fragments_on_page_urls(client, setup):
     ranking = client.get("/rankings?mode=seasons", headers={"HX-Request": "true"}).text
     assert "<html" not in ranking
     assert 'hx-get="/players"' in full
+
+
+def test_game_potential_replaces_estimate(client, setup):
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, potential="88"))
+    client.post(f"{url}/seasons", data=season_form("2027/28", 19, 66))
+    page = client.get(url).text
+    assert "Potencjał z gry" in page and ">88<" in page
+    assert "z gry" in page and "W pozostałych POT to szacunek" in page
+    squad = client.get(f"/careers/{setup['career']}/squad?season=2026/27").text
+    assert 'data-value="88"' in squad
+    # FC 26: kolumna POT w aktualizacji sezonu, bo POT był już wpisany
+    start = client.get(f"/season-update?career={setup['career']}").text
+    assert 'name="potential_' in start
+
+
+def test_season_update_shows_potential_column_from_fc27(client, world):
+    response = client.post(
+        "/careers",
+        data={
+            "manager_name": "Nowy",
+            "game": "27",
+            "club_id": world["wisla"],
+            "from_season": "2026/27",
+        },
+        follow_redirects=False,
+    )
+    career = response.headers["location"].rsplit("/", 1)[1]
+    client.post(
+        "/players",
+        data={"name": "Gracz", "position": "CM", "career_id": career},
+    )
+    page = client.get(f"/season-update?career={career}").text
+    assert 'name="potential_' in page
+    old = client.get(f"/season-update?career={world['career']}").text
+    assert 'name="potential_' not in old
