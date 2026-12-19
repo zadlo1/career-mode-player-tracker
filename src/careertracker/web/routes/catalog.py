@@ -10,6 +10,7 @@ from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
 from careertracker.domain import competitions as comp
 from careertracker.domain.leagues import LeagueIndex, history_periods
+from careertracker.domain.positions import position_sort_key
 from careertracker.domain.seasons import season_key
 from careertracker.services import catalog as svc
 from careertracker.services.players import status_text
@@ -263,9 +264,12 @@ def _club_context(conn, club: dict, logos_) -> dict:
             if comp.is_trophy(r["competition_type"], r["league_position"], r["stage"])
         ],
         "result_text": comp.result_text,
-        "origin_players": repo.list_players(
-            conn, "p.origin_club_id = ?", (club["id"],)
+        "origin_players": sorted(
+            repo.list_players(conn, "p.origin_club_id = ?", (club["id"],)),
+            key=lambda p: (position_sort_key(p["position"]), -(p["max_ovr"] or 0)),
         ),
+        "group_of": position_sort_key,
+        "group_labels": {0: "Bramkarze", 1: "Obrońcy", 2: "Pomocnicy", 3: "Napastnicy"},
         "usage": cat.club_usage(conn, club["id"]),
         "logo": logos_.url(club["id"]),
         "logo_url": logos_.url,

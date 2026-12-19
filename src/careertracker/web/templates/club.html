@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import flag, club as club_link, select, country_select, player_name, ovr, errors as show_errors, wdl, goals %}
+{% from "macros.html" import flag, club as club_link, select, country_select, player_name, ovr, pos, nationality, errors as show_errors, wdl, goals %}
 {% set active = "clubs" %}
 {% block title %}{{ club.name }} · Career Mode Tracker{% endblock %}
 
@@ -12,6 +12,7 @@
     <div class="sub">{{ flag(club.country_code) }}<a class="plain" href="/countries/{{ club.country_id }}">{{ club.country_name }}</a></div>
     {% if periods %}<div class="club-line">{{ periods[0].league_name }} <span class="muted small">od {{ periods[0].from_season }}</span></div>{% endif %}
     {% if trophies %}<div class="sub">🏆 Trofea z Twoich karier: {{ trophies | length }}</div>{% endif %}
+    {% if careers %}<div class="sub">Kariery: {% for c in careers %}<a class="plain" href="/careers/{{ c.id }}">{{ career_label(c) }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
   </div>
 </section>
 
@@ -62,18 +63,37 @@
 </section>
 {% endif %}
 
-<div class="grid2 cards">
-  <section class="card">
-    <h2>Kariery w tym klubie</h2>
-    {% if careers %}<ul class="link-list">{% for c in careers %}<li><a href="/careers/{{ c.id }}">{{ career_label(c) }}</a></li>{% endfor %}</ul>
-    {% else %}<p class="muted">Żaden Twój menedżer nie prowadził tego klubu.</p>{% endif %}
-  </section>
-  <section class="card">
-    <h2>Zawodnicy, którzy przyszli z tego klubu</h2>
-    {% if origin_players %}<ul class="link-list">{% for p in origin_players %}<li>{{ player_name(p) }} {{ ovr(p.max_ovr) }}</li>{% endfor %}</ul>
-    {% else %}<p class="muted">Brak.</p>{% endif %}
-  </section>
-</div>
+{% if origin_players %}
+<section class="card">
+  <h2>Zawodnicy z tego klubu <span class="muted small">({{ origin_players | length }})</span></h2>
+  <p class="hint">Zawodnicy, których klubem pochodzenia jest {{ club.name }}. Kliknij nagłówek kolumny, żeby posortować.</p>
+  <div class="table-wrap"><table class="table sortable">
+    <thead><tr>
+      <th data-sort="text">Zawodnik</th><th class="num" data-sort="num">Poz.</th><th class="num" data-sort="num">Wiek</th>
+      <th class="num" data-sort="num">OVR</th><th class="num" data-sort="num">Max OVR</th><th data-sort="num">Max wartość</th>
+      <th class="num" data-sort="num">Mecze</th><th class="num" data-sort="num">G / CS</th><th class="num" data-sort="num">Asysty</th><th data-sort="text">Status</th>
+    </tr></thead>
+    <tbody>
+    {% for p in origin_players %}
+    {% set group = group_of(p.position) %}
+    {% if loop.first or group != group_of(loop.previtem.position) %}
+    <tr class="group-row"><td colspan="10">{{ group_labels.get(group, "Inni") }}</td></tr>
+    {% endif %}
+    <tr>
+      <td data-value="{{ p.shown_name }}"><div class="name">{% if p.is_favorite %}<span class="star">★</span>{% endif %}<a class="player-link" href="/players/{{ p.id }}">{{ p.shown_name }}</a>{% if p.is_academy %}<span class="tag tag-academy">wychowanek</span>{% endif %}</div><div class="sub">{{ nationality(p) }}</div></td>
+      <td class="num" data-value="{{ p.position | position_order }}">{{ pos(p.position) }}</td>
+      <td class="num">{{ p.age if p.age is not none else "-" }}</td>
+      <td class="num" data-value="{{ p.ovr if p.ovr is not none else '' }}">{{ ovr(p.ovr) }}</td>
+      <td class="num" data-value="{{ p.max_ovr if p.max_ovr is not none else '' }}">{{ ovr(p.max_ovr) }}</td>
+      <td data-value="{{ p.max_value if p.max_value is not none else '' }}">{{ p.max_value | money }}</td>
+      <td class="num">{{ p.matches }}</td><td class="num">{{ p.goals }}</td><td class="num">{{ p.assists }}</td>
+      <td class="small">{% if p.squad_status == "retired" %}emerytura{% elif p.squad_status == "left" %}odszedł{% else %}w kadrze{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
 
 <details class="card"{% if logo_errors %} open{% endif %}>
   <summary>Logo</summary>
