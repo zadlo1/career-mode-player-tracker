@@ -933,3 +933,10 @@ def test_profile_switching_and_all_careers(client, setup):
     # nieprawidłowy wybór wraca do istniejącej kariery
     client.post("/profile", data={"career": "999", "next": "https://zly.example"})
     assert "Porównanie" not in client.get("/").text
+
+
+def test_player_page_has_prev_next_navigation(client, setup):
+    page = client.get(setup["player_url"]).text
+    player_id = setup["player_url"].rsplit("/", 1)[1]
+    assert f'id="player-nav" data-player-id="{player_id}"' in page
+    assert 'data-nav="next"' in page and 'data-nav="prev"' in page

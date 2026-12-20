@@ -509,3 +509,9 @@ code {
   .container { padding: 16px; }
   .grid2, .grid3, .grid5, .grid6, .stats, .stats.stats-4 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- następny / poprzedni zawodnik ---------- */
+.player-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.player-nav-steps { display: inline-flex; align-items: center; gap: 8px; }
+.player-nav-steps .btn { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-nav-steps .btn[aria-disabled="true"] { opacity: .4; pointer-events: none; }

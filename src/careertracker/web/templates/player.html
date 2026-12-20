@@ -16,7 +16,14 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
 {%- endmacro %}
 
 {% block content %}
-<p><a href="/players" class="back">← Zawodnicy</a></p>
+<nav class="player-nav" id="player-nav" data-player-id="{{ player.id }}">
+  <a href="/players" class="back" data-nav="back">← Zawodnicy</a>
+  <span class="player-nav-steps" hidden>
+    <a class="btn btn-ghost" data-nav="prev" title="Poprzedni zawodnik (←)">‹ <span></span></a>
+    <span class="muted small" data-nav="pos"></span>
+    <a class="btn btn-ghost" data-nav="next" title="Następny zawodnik (→)"><span></span> ›</a>
+  </span>
+</nav>
 
 <section class="card player-head">
   {% if photo_url %}<img class="photo" src="{{ photo_url }}" alt="">{% else %}<div class="photo photo-empty">brak zdjęcia</div>{% endif %}
