@@ -839,6 +839,9 @@ def test_add_club_form_prefills_current_season(client, setup):
 
 
 def test_origin_is_called_initial_club(client, setup):
+    client.post(
+        f"{setup['player_url']}/seasons", data=season_form("2026/27", 18, 62, goals=5)
+    )
     listing = client.get("/players").text
     assert "Klub początkowy" in listing and "Skąd przyszedł" not in listing
     assert "Klub początkowy (opcjonalnie)" in listing
