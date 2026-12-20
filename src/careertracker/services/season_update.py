@@ -14,11 +14,9 @@ VISIBLE_POTENTIAL_GAME = 27
 STATUS_ACTIVE = "active"
 STATUS_LEFT = "left"
 STATUS_RETIRED = "retired"
-STATUS_LOAN = "loan"
 STATUS_SKIP = "skip"
 STATUSES = {
     STATUS_ACTIVE: "W kadrze",
-    STATUS_LOAN: "Wypożyczony",
     STATUS_LEFT: "Odszedł",
     STATUS_RETIRED: "Emerytura",
     STATUS_SKIP: "Pomiń",
@@ -35,8 +33,8 @@ class StartRow:
     ovr: int | None
     value: str
     note: str
+    # klub, w którym zawodnik zostaje, gdy menedżer zmienił klub (ustawiane samo)
     left_to_club_id: int | None = None
-    fee: str = ""
     potential: int | None = None
 
 
@@ -163,13 +161,13 @@ def _field(form: dict, name: str, player_id: int) -> str:
     return str(form.get(f"{name}_{player_id}") or "").strip()
 
 
-def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
+def process_start_form(form: dict, table: StartTable):
     """Sprawdza formularz i zwraca (nowe_sezony, zmiany_statusu, błędy).
 
     nowe_sezony: krotki (id, sezon, pozycja, wiek, OVR, wartość, POT z gry albo None);
     klub to klub kariery
-    zmiany_statusu: krotki (id, status, id klubu docelowego, sezon odejścia, kwota);
-    status "loan" to wypożyczenie na nowy sezon (bez sezonu z wynikami)
+    zmiany_statusu: krotki (id, status, id klubu, w którym zostaje, sezon odejścia);
+    transferów tu nie ma: zapisuje się je na karcie zawodnika
     """
     errors, new_seasons, status_updates = [], [], []
     label = str(form.get("label") or "").strip()
@@ -189,25 +187,13 @@ def process_start_form(form: dict, table: StartTable, clubs: set = frozenset()):
         if status == STATUS_SKIP:
             continue
 
-        if status in (STATUS_LEFT, STATUS_RETIRED, STATUS_LOAN):
+        if status in (STATUS_LEFT, STATUS_RETIRED):
+            # Tylko status w kadrze; transfery i wypożyczenia zapisuje się
+            # na karcie zawodnika.
             last = table.last_by_player.get(pid)
             left_season = (next_season(last) if last else "") or label
-            if status == STATUS_LOAN:
-                left_season = label
-            left_to = _field(form, "left_to", pid) if status != STATUS_RETIRED else ""
-            if left_to and (not left_to.isdigit() or int(left_to) not in clubs):
-                errors.append(f"{name}: wybierz klub docelowy z listy.")
-                continue
-            fee = None
-            if status == STATUS_LEFT:
-                try:
-                    fee = parse_money(_field(form, "fee", pid))
-                except ValueError:
-                    errors.append(f"{name}: kwotę transferu wpisz samymi cyframi.")
-                    continue
-            status_updates.append(
-                (pid, status, int(left_to) if left_to else None, left_season, fee)
-            )
+            left_to = row.left_to_club_id if status == STATUS_LEFT else None
+            status_updates.append((pid, status, left_to, left_season))
             continue
 
         age_text, ovr_text = _field(form, "age", pid), _field(form, "ovr", pid)

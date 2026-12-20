@@ -53,8 +53,6 @@ def form(**fields):
         "value_1": "2.000.000",
         "status_2": "retired",
         "status_3": "left",
-        "left_to_3": "8",
-        "fee_3": "1.500.000",
         "status_4": "skip",
     }
     return base | fields
@@ -62,23 +60,21 @@ def form(**fields):
 
 def test_process_start_form():
     table = svc.build_start_table(SQUAD, SEASONS)
-    new, statuses, errors = svc.process_start_form(form(), table, {8})
+    new, statuses, errors = svc.process_start_form(form(), table)
     assert errors == []
     assert new == [(1, "2027/28", "ST", 21, 72, 2_000_000, None)]
     assert statuses == [
-        (2, "retired", None, "2027/28", None),
-        (3, "left", 8, "2026/27", 1_500_000),  # odszedł po swoim ostatnim sezonie
+        (2, "retired", None, "2027/28"),
+        (3, "left", None, "2026/27"),  # odszedł po swoim ostatnim sezonie
     ]
 
 
-def test_loan_creates_no_season():
+def test_no_loans_or_transfers_on_season_screen():
+    """Wypożyczenia i transfery zapisuje się na karcie zawodnika."""
+    assert "loan" not in svc.STATUSES
     table = svc.build_start_table(SQUAD, SEASONS)
-    sent = form(status_1="loan", left_to_1="8")
-    new, statuses, errors = svc.process_start_form(sent, table, {8})
-    assert errors == [] and new == []
-    assert (1, "loan", 8, "2027/28", None) in statuses
-    _, _, errors = svc.process_start_form(form(left_to_3="99"), table, {8})
-    assert "klub docelowy" in errors[0]
+    _, _, errors = svc.process_start_form(form(status_1="loan"), table)
+    assert "Napastnik: nieznany status." in errors
 
 
 def test_process_start_form_errors():
@@ -90,12 +86,11 @@ def test_process_start_form_errors():
         ({"ovr_1": "120"}, "0-99"),
         ({"position_1": "GK"}, "bramkarz musi zostać bramkarzem"),
         ({"value_1": "dużo"}, "samymi cyframi"),
-        ({"fee_3": "1 mln"}, "kwotę transferu"),
         ({"label": "2026/27"}, "ma już zapisany sezon"),
         ({"status_4": "active"}, "Nowy: uzupełnij"),
     ]
     for change, message in cases:
-        _, _, errors = svc.process_start_form(form(**change), table, {8})
+        _, _, errors = svc.process_start_form(form(**change), table)
         assert message in " ".join(errors), change
 
 
@@ -164,7 +159,7 @@ def test_start_form_with_game_potential():
     squad = [dict(p, potential=80 if p["id"] == 1 else None) for p in SQUAD]
     table = svc.build_start_table(squad, SEASONS)
     assert {r.name: r.potential for r in table.rows}["Napastnik"] == 80
-    new, _, errors = svc.process_start_form(form(potential_1="82"), table, {8})
+    new, _, errors = svc.process_start_form(form(potential_1="82"), table)
     assert errors == [] and new[0][-1] == 82
-    _, _, errors = svc.process_start_form(form(potential_1="60"), table, {8})
+    _, _, errors = svc.process_start_form(form(potential_1="60"), table)
     assert "Napastnik: POT nie może być niższy niż OVR." in errors

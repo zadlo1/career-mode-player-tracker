@@ -359,38 +359,28 @@ def test_favorite_and_photo(client, setup):
 # ---------- aktualizacja sezonu i rankingi ----------
 
 
-def test_season_update_with_loan(client, setup):
+def test_season_update_start_and_end(client, setup):
     url = setup["player_url"]
     pid = url.rsplit("/", 1)[1]
     client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62, "800.000"))
     query = f"career={setup['career']}"
     page = client.get(f"/season-update?{query}").text
     assert 'value="2027/28"' in page and f'name="age_{pid}" value="19"' in page
-
-    loan = {
-        "label": "2027/28",
-        f"status_{pid}": "loan",
-        f"left_to_{pid}": setup["wisla"],
-    }
-    response = client.post(f"/season-update/start?{query}", data=loan)
-    assert "wypożyczenia: 1" in flash(response)
-    player_page = client.get(url).text
-    assert "Wypożyczenie" in player_page
-    # wciąż tylko sezon 2026/27 (jeden link "edytuj")
-    assert len(re.findall(r"\?season=\d+#edit-season", player_page)) == 1
+    assert f'name="left_to_{pid}"' not in page and f'name="fee_{pid}"' not in page
+    assert "Wypożyczony" not in page
 
     start = {
-        "label": "2028/29",
+        "label": "2027/28",
         f"status_{pid}": "active",
         f"position_{pid}": "ST",
-        f"age_{pid}": "20",
-        f"ovr_{pid}": "70",
+        f"age_{pid}": "19",
+        f"ovr_{pid}": "66",
     }
     client.post(f"/season-update/start?{query}", data=start)
     end = client.get(f"/season-update?{query}&mode=end").text
     sid = re.search(r'name="matches_(\d+)"', end).group(1)
     response = client.post(
-        f"/season-update/end?{query}&season=2028/29",
+        f"/season-update/end?{query}&season=2027/28",
         data={f"matches_{sid}": "30", f"goals_{sid}": "12"},
     )
     assert "zmienione wiersze: 1" in flash(response)
@@ -470,7 +460,7 @@ def test_departure_in_edit_form_records_transfer_once(client, setup):
     assert len(re.findall(r"/transfers/\d+/delete", client.get(url).text)) == 1
 
 
-def test_season_update_departure_with_fee_and_club_change(client, setup):
+def test_season_update_departure_and_club_change(client, setup):
     url = setup["player_url"]
     pid = url.rsplit("/", 1)[1]
     client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
@@ -481,16 +471,13 @@ def test_season_update_departure_with_fee_and_club_change(client, setup):
     )
     page = client.get(f"/season-update?{query}").text
     assert "menedżer prowadzi" in page and "zostaje w Lech Poznań" in page
-
-    sold = {
-        "label": "2027/28",
-        f"status_{pid}": "left",
-        f"left_to_{pid}": setup["wisla"],
-        f"fee_{pid}": "3.000.000",
-    }
-    client.post(f"/season-update/start?{query}", data=sold)
-    player_page = client.get(url).text
-    assert "3.000.000 €" in player_page and "Transfer" in player_page
+    client.post(
+        f"/season-update/start?{query}",
+        data={"label": "2027/28", f"status_{pid}": "left"},
+    )
+    # odejście ustawia tylko status (zostaje w starym klubie), bez transferu
+    assert "odszedł do Lech Poznań" in client.get("/players?status=left").text
+    assert "Brak zapisanych transferów" in client.get(url).text
 
 
 def test_backup_page_download_and_restore(client, setup):
