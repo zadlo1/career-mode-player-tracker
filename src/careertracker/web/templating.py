@@ -8,6 +8,12 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from careertracker import __version__
+from careertracker.domain.competitions import (
+    competition_label,
+    describe_result,
+    result_trophy,
+    split_names,
+)
 from careertracker.domain.countries import CODES, COUNTRIES, country_name
 from careertracker.domain.money import format_money, format_plain_money
 from careertracker.domain.positions import POSITIONS, position_color
@@ -67,6 +73,10 @@ env.filters.update(
 )
 env.globals.update(
     asset_url=asset_url,
+    result_trophy=result_trophy,
+    describe_result=describe_result,
+    competition_label=competition_label,
+    split_names=split_names,
     version=__version__,
     POSITIONS=POSITIONS,
     COUNTRY_CODES=CODES,

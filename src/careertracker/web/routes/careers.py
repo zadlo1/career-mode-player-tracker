@@ -13,6 +13,7 @@ from careertracker.domain.seasons import next_season, season_key
 from careertracker.services import catalog as svc
 from careertracker.services import squad
 from careertracker.services.potential import build_model
+from careertracker.services.trophies import cabinet as trophy_cabinet
 from careertracker.web.deps import Conn, Logos, form_data
 from careertracker.web.templating import redirect, render
 
@@ -32,7 +33,7 @@ def _countries(conn) -> list[dict]:
 
 def _trophy_count(conn, career_id: int) -> int:
     return sum(
-        comp.is_trophy(r["competition_type"], r["league_position"], r["stage"])
+        comp.result_trophy(r)
         for r in cat.list_results(conn, "t.career_id = ?", (career_id,))
     )
 
@@ -95,32 +96,14 @@ def _season_blocks(results: list[dict], stints: list[dict], player_seasons: set)
                 "club_name": value_at(stints, label, "club_name"),
                 "results": rows,
                 "totals": totals,
-                "trophies": [
-                    r
-                    for r in rows
-                    if comp.is_trophy(
-                        r["competition_type"], r["league_position"], r["stage"]
-                    )
-                ],
+                "trophies": [r for r in rows if comp.result_trophy(r)],
             }
         )
     return blocks
 
 
 def _trophy_cabinet(results: list[dict]) -> list[dict]:
-    cabinet = {}
-    for r in results:
-        if comp.is_trophy(r["competition_type"], r["league_position"], r["stage"]):
-            entry = cabinet.setdefault(
-                r["competition_id"],
-                {
-                    "name": r["competition_name"],
-                    "type": r["competition_type"],
-                    "seasons": [],
-                },
-            )
-            entry["seasons"].append(r["season"])
-    return sorted(cabinet.values(), key=lambda e: (-len(e["seasons"]), e["name"]))
+    return trophy_cabinet([r for r in results if comp.result_trophy(r)])
 
 
 def _career_context(conn, career: dict, logos_) -> dict:
@@ -289,10 +272,16 @@ async def save_result(request: Request, career_id: int, conn: Conn, logos_: Logo
         if index.league_of(club_id, data.season) != competition["id"]:
             cat.set_club_league(conn, club_id, competition["id"], data.season)
 
-    text = comp.result_text(competition["type"], data.league_position, data.stage)
+    text = comp.result_text(
+        competition["type"],
+        data.league_position,
+        data.stage,
+        bool(competition["has_playoffs"]),
+    )
     return redirect(
         f"/careers/{career_id}#season-{data.season}",
-        f"Zapisano: {competition['name']} {data.season} - {text}.",
+        f"Zapisano: {competition['name']}"
+        f"{' · ' + data.phase if data.phase else ''} {data.season} - {text}.",
     )
 
 

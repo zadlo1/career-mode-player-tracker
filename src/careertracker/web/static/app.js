@@ -167,7 +167,50 @@
     }
   });
 
+  // ---------- formularz wyniku zespołu: pola zależne od rozgrywek ----------
+  //
+  // Liga: miejsce w tabeli (+ etap play-off, gdy liga go ma); puchar: etap.
+  // Liga z kilkoma turniejami (Apertura, Clausura): wybór turnieju.
+
+  function updateResultForm(form) {
+    const competition = form.querySelector("select[name=competition_id]");
+    const option = competition && competition.selectedOptions[0];
+    if (!option) return;
+    const type = option.dataset.type || "";
+    const league = type === "league";
+    const playoffs = option.dataset.playoffs === "1";
+    const show = (field, visible) => {
+      const label = form.querySelector(`[data-field=${field}]`);
+      if (label) label.hidden = !visible;
+    };
+    const phase = form.querySelector("select[name=phase]");
+    let hasPhases = false;
+    if (phase) {
+      Array.from(phase.options).forEach((o) => {
+        if (!o.value) return;
+        o.hidden = o.dataset.for !== option.value;
+        if (!o.hidden) hasPhases = true;
+      });
+      if (phase.selectedOptions[0] && phase.selectedOptions[0].hidden) phase.value = "";
+    }
+    show("phase", hasPhases);
+    show("position", !option.value || league);
+    show("stage", !option.value || !league || playoffs);
+    const stageLabel = form.querySelector("[data-stage-label]");
+    if (stageLabel) {
+      stageLabel.textContent = !option.value
+        ? "Etap (puchar, play-off)"
+        : league ? "Etap fazy play-off (puste = bez awansu)" : "Osiągnięty etap";
+    }
+  }
+
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("form[data-result-form]");
+    if (form && event.target.name === "competition_id") updateResultForm(form);
+  });
+
   function prepare(root) {
+    root.querySelectorAll("form[data-result-form]").forEach(updateResultForm);
     root.querySelectorAll("select.searchable").forEach(enhanceSelect);
     root.querySelectorAll("table.sortable th[data-sort]").forEach((th) => {
       th.tabIndex = 0;

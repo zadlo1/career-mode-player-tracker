@@ -177,7 +177,49 @@ def _migration_4(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE seasons ADD COLUMN potential INTEGER")
 
 
-MIGRATIONS = [_migration_1, _migration_2, _migration_3, _migration_4]
+def _migration_5(conn: sqlite3.Connection) -> None:
+    """Ligi z kilkoma turniejami w sezonie (np. Apertura i Clausura w Meksyku)
+    i z mistrzem wyłanianym w fazie play-off.
+
+    Wynik zespołu dostaje turniej (phase, pusty dla zwykłej ligi), a ten sam
+    sezon i rozgrywki mogą mieć osobny wynik w każdym turnieju.
+    """
+    conn.executescript(
+        """
+        ALTER TABLE competitions ADD COLUMN split_names TEXT;
+        ALTER TABLE competitions ADD COLUMN has_playoffs INTEGER NOT NULL DEFAULT 0;
+
+        CREATE TABLE team_results_new (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            career_id        INTEGER NOT NULL REFERENCES careers(id) ON DELETE CASCADE,
+            season           TEXT    NOT NULL,
+            club_id          INTEGER NOT NULL REFERENCES clubs(id),
+            competition_id   INTEGER NOT NULL REFERENCES competitions(id),
+            phase            TEXT    NOT NULL DEFAULT '',
+            league_position  INTEGER,
+            stage            TEXT,
+            wins             INTEGER,
+            draws            INTEGER,
+            losses           INTEGER,
+            goals_for        INTEGER,
+            goals_against    INTEGER,
+            UNIQUE (career_id, season, competition_id, phase)
+        );
+        INSERT INTO team_results_new (
+            id, career_id, season, club_id, competition_id, league_position, stage,
+            wins, draws, losses, goals_for, goals_against
+        )
+        SELECT id, career_id, season, club_id, competition_id, league_position, stage,
+               wins, draws, losses, goals_for, goals_against
+        FROM team_results;
+        DROP TABLE team_results;
+        ALTER TABLE team_results_new RENAME TO team_results;
+        CREATE INDEX idx_team_results_competition ON team_results(competition_id);
+        """
+    )
+
+
+MIGRATIONS = [_migration_1, _migration_2, _migration_3, _migration_4, _migration_5]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

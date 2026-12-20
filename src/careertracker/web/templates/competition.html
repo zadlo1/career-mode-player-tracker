@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from "macros.html" import flag, club, select, country_select, errors as show_errors, wdl, goals %}
+{% from "macros.html" import flag, club, select, country_select, league_format_fields, errors as show_errors, wdl, goals %}
 {% set active = "competitions" %}
 {% block title %}{{ competition.name }} · Career Mode Tracker{% endblock %}
 
 {% block content %}
 <p><a href="/competitions" class="back">← Rozgrywki</a></p>
 <h1>{{ competition.name }}</h1>
-<p class="muted">{{ types[competition.type] }}{% if competition.country_name %} · {{ flag(competition.country_code) }}<a class="plain" href="/countries/{{ competition.country_id }}">{{ competition.country_name }}</a>{% endif %}{% if competition.region %} · {{ competition.region }}{% endif %}{% if competition.tier %} · poziom {{ competition.tier }}{% endif %}</p>
+<p class="muted">{{ types[competition.type] }}{% if competition.country_name %} · {{ flag(competition.country_code) }}<a class="plain" href="/countries/{{ competition.country_id }}">{{ competition.country_name }}</a>{% endif %}{% if competition.region %} · {{ competition.region }}{% endif %}{% if competition.tier %} · poziom {{ competition.tier }}{% endif %}{% if competition.split_names %} · turnieje: {{ competition.split_names }}{% endif %}{% if competition.has_playoffs %} · mistrz z fazy play-off{% endif %}</p>
 
 {% if competition.type == "league" %}
 <section class="card">
@@ -30,14 +30,15 @@
   <h2>Wyniki Twoich zespołów</h2>
   {% if results %}
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Sezon</th><th>Klub</th><th>Kariera</th><th>Wynik</th><th class="num">Z-R-P</th><th class="num">Bramki</th></tr></thead>
+    <thead><tr><th>Sezon</th><th>Klub</th><th>Kariera</th>{% if competition.split_names %}<th>Turniej</th>{% endif %}<th>Wynik</th><th class="num">Z-R-P</th><th class="num">Bramki</th></tr></thead>
     <tbody>
     {% for r in results | reverse %}
     <tr>
       <td class="name">{{ r.season }}</td>
       <td>{{ club(r.club_id, r.club_name, logo_url) }}</td>
       <td><a class="plain" href="/careers/{{ r.career_id }}">{{ career_label(careers[r.career_id]) }}</a></td>
-      <td>{% if is_trophy(r.competition_type, r.league_position, r.stage) %}🏆 {% endif %}{{ result_text(r.competition_type, r.league_position, r.stage) }}</td>
+      {% if competition.split_names %}<td>{{ r.phase or "-" }}</td>{% endif %}
+      <td>{% if result_trophy(r) %}🏆 {% endif %}{{ describe_result(r) }}</td>
       <td class="num">{{ wdl(r) }}</td>
       <td class="num">{{ goals(r) }}</td>
     </tr>
@@ -59,6 +60,7 @@
       <label>Poziom ligi<input name="tier" type="number" min="1" max="20" value="{{ f.tier or '' }}"></label>
       <label>Region<input name="region" value="{{ f.region or '' }}"></label>
     </div>
+    {{ league_format_fields(f) }}
     <button class="btn" type="submit">Zapisz</button>
   </form>
   {{ show_errors(delete_errors) }}

@@ -243,3 +243,62 @@ def test_database_from_first_version_gets_new_tables(tmp_path):
     with Database(path).connect() as conn:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert repo.all_season_stats(conn) == []
+
+
+def test_tournament_results_are_stored_per_phase(db, world):
+    with db.connect() as conn:
+        mx = cat.add_competition(
+            conn,
+            cat.CompetitionData(
+                "Liga MX", "league", world["pl"], 1, None, "Apertura, Clausura", True
+            ),
+        )
+        competition = cat.get_competition(conn, mx)
+        assert (competition["split_names"], competition["has_playoffs"]) == (
+            "Apertura, Clausura",
+            1,
+        )
+        for phase, position, stage in (
+            ("Clausura", 2, "winner"),
+            ("Apertura", 1, "sf"),
+        ):
+            data = cat.ResultData(
+                "2026/27", world["lech"], mx, position, stage, phase=phase
+            )
+            cat.save_result(conn, world["career"], data)
+        corrected = cat.ResultData(
+            "2026/27", world["lech"], mx, 3, "qf", phase="Apertura"
+        )
+        cat.save_result(conn, world["career"], corrected)
+        rows = cat.list_results(conn)
+        assert [(r["phase"], r["league_position"], r["stage"]) for r in rows] == [
+            ("Apertura", 3, "qf"),  # kolejność z ustawień ligi
+            ("Clausura", 2, "winner"),
+        ]
+        assert rows[0]["competition_playoffs"] == 1
+
+
+def test_migration_from_version_4_keeps_results(tmp_path):
+    from careertracker.db import database
+
+    path = tmp_path / "v4.db"
+    raw = sqlite3.connect(path)
+    raw.row_factory = sqlite3.Row
+    raw.execute("PRAGMA foreign_keys = ON")
+    for migration in database.MIGRATIONS[:4]:
+        migration(raw)
+    raw.execute("PRAGMA user_version = 4")
+    raw.execute(
+        "INSERT INTO competitions (name, type, country_id) VALUES ('Liga', 'league', 1)"
+    )
+    raw.execute("INSERT INTO clubs (name, country_id) VALUES ('Klub', 1)")
+    raw.execute("INSERT INTO careers (game, manager_name) VALUES (26, 'Jan')")
+    raw.execute(
+        "INSERT INTO team_results (career_id, season, club_id, competition_id, "
+        "league_position) VALUES (1, '2026/27', 1, 1, 1)"
+    )
+    raw.commit()
+    raw.close()
+    with Database(path).connect() as conn:
+        rows = cat.list_results(conn)
+        assert [(r["phase"], r["league_position"]) for r in rows] == [("", 1)]

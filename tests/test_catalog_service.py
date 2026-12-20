@@ -138,3 +138,58 @@ def test_career_label_and_country_sort():
         )
     ]
     assert names == ["Litwa", "Łotwa", "Malta"]
+
+
+def test_competition_form_with_tournaments_and_playoffs():
+    form = {
+        "name": "Liga MX",
+        "type": "league",
+        "country_id": "1",
+        "split_names": "Apertura,  Clausura",
+        "has_playoffs": "1",
+    }
+    data, errors = svc.parse_competition_form(form, COUNTRIES)
+    assert errors == []
+    assert (data.split_names, data.has_playoffs) == ("Apertura, Clausura", True)
+    one = svc.parse_competition_form(form | {"split_names": "Apertura"}, COUNTRIES)
+    assert "co najmniej dwa" in one[1][0]
+    same = svc.parse_competition_form(form | {"split_names": "A, a"}, COUNTRIES)
+    assert "różne nazwy" in same[1][0]
+    cup = svc.parse_competition_form(form | {"type": "cup"}, COUNTRIES)[0]
+    assert (cup.split_names, cup.has_playoffs) == (None, False)  # tylko dla lig
+
+
+LIGA_MX = {
+    5: {"type": "league", "split_names": "Apertura, Clausura", "has_playoffs": 1}
+}
+
+
+def test_result_form_for_tournament_league_with_playoffs():
+    form = {
+        "season": "2026/27",
+        "competition_id": "5",
+        "phase": "Clausura",
+        "league_position": "4",
+        "stage": "winner",
+    }
+    data, errors = svc.parse_result_form(form, LIGA_MX, 7)
+    assert errors == []
+    assert (data.phase, data.league_position, data.stage) == ("Clausura", 4, "winner")
+    no_playoff = svc.parse_result_form(form | {"stage": ""}, LIGA_MX, 7)[0]
+    assert no_playoff.stage is None  # bez awansu do liguilli
+    _, errors = svc.parse_result_form(form | {"phase": ""}, LIGA_MX, 7)
+    assert "Wybierz turniej: Apertura, Clausura." in errors
+    _, errors = svc.parse_result_form(form | {"stage": "x"}, LIGA_MX, 7)
+    assert "etap fazy play-off" in errors[0]
+
+
+def test_regular_league_ignores_phase_and_stage():
+    form = {
+        "season": "2026/27",
+        "competition_id": "1",
+        "league_position": "1",
+        "phase": "Apertura",
+        "stage": "winner",
+    }
+    data, errors = svc.parse_result_form(form, COMPETITIONS, 7)
+    assert errors == [] and (data.phase, data.stage) == ("", None)

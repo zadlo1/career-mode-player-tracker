@@ -67,7 +67,7 @@
   {% if items %}
   <optgroup label="{{ label }}">
     {% for c in items %}
-    <option value="{{ c.id }}" data-type="{{ c.type }}"{% if selected is not none and c.id|string == selected|string %} selected{% endif %}>{{ c.name }}{% if c.country_name %} ({{ c.country_name }}){% endif %}</option>
+    <option value="{{ c.id }}" data-type="{{ c.type }}" data-playoffs="{{ 1 if c.has_playoffs else 0 }}" data-splits="{{ c.split_names or '' }}"{% if selected is not none and c.id|string == selected|string %} selected{% endif %}>{{ c.name }}{% if c.country_name %} ({{ c.country_name }}){% endif %}</option>
     {% endfor %}
   </optgroup>
   {% endif %}
@@ -117,3 +117,14 @@
 {% macro goals(r) -%}
 {% if r.goals_for is not none or r.goals_against is not none %}{{ r.goals_for if r.goals_for is not none else "-" }}:{{ r.goals_against if r.goals_against is not none else "-" }}{% else %}<span class="muted">-</span>{% endif %}
 {%- endmacro %}
+
+{% macro league_format_fields(f) %}
+<fieldset class="breakdown-fields">
+  <legend>Format ligi (tylko ligi, opcjonalnie)</legend>
+  <div class="grid2">
+    <label>Turnieje w sezonie<input name="split_names" value="{{ f.split_names or '' }}" placeholder="np. Apertura, Clausura"></label>
+    <label class="check check-inline"><input type="checkbox" name="has_playoffs" value="1"{% if f.has_playoffs %} checked{% endif %}> Mistrz wyłaniany w fazie play-off (np. liguilla, MLS Cup)</label>
+  </div>
+  <p class="hint">Gdy liga ma kilka turniejów w sezonie (Meksyk: Apertura i Clausura), wynik zespołu zapisujesz osobno dla każdego turnieju, a każde mistrzostwo to osobne trofeum. Przy fazie play-off mistrzem jest jej zwycięzca, a nie zespół z 1. miejsca w tabeli.</p>
+</fieldset>
+{% endmacro %}

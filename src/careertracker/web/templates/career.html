@@ -29,17 +29,25 @@
 
 <details class="card" id="add-result"{% if result_errors or not blocks %} open{% endif %}>
   <summary>Zapisz wynik zespołu</summary>
-  <p class="muted small">Dla ligi wpisz miejsce w tabeli, dla pucharów i rozgrywek kontynentalnych osiągnięty etap. Bilans (zwycięstwa-remisy-porażki) i bramki są opcjonalne. Zapis tych samych rozgrywek w tym samym sezonie nadpisuje poprzedni wynik.</p>
+  <p class="muted small">Dla ligi wpisz miejsce w tabeli (a w lidze z fazą play-off także etap play-off; puste = bez awansu), dla pucharów i rozgrywek kontynentalnych osiągnięty etap. W lidze z kilkoma turniejami (np. Apertura i Clausura) wybierz turniej. Bilans (zwycięstwa-remisy-porażki) i bramki są opcjonalne. Zapis tych samych rozgrywek w tym samym sezonie nadpisuje poprzedni wynik.</p>
   {{ show_errors(result_errors) }}
   {% set rf = result_form or {"season": suggested_season} %}
-  <form method="post" action="/careers/{{ career.id }}/results" class="form" id="result-form">
+  <form method="post" action="/careers/{{ career.id }}/results" class="form" id="result-form" data-result-form>
     <div class="grid3">
       <label>Sezon<input name="season" value="{{ rf.season or '' }}" placeholder="2026/27" required></label>
       <label>Rozgrywki{{ competition_select("competition_id", competitions, types, rf.competition_id) }}</label>
-      <div class="grid2">
-        <label>Miejsce (liga)<input name="league_position" type="number" min="1" max="40" value="{{ rf.league_position or '' }}"></label>
-        <label>Etap (puchar){{ select("stage", stages.items(), rf.stage, placeholder="-") }}</label>
-      </div>
+      <label data-field="phase">Turniej (ligi z kilkoma turniejami)
+        <select name="phase">
+          <option value="">-</option>
+          {% for c in competitions if c.split_names %}{% for name in split_names(c.split_names) %}
+          <option value="{{ name }}" data-for="{{ c.id }}"{% if rf.phase == name and rf.competition_id|string == c.id|string %} selected{% endif %}>{{ name }}{% if competitions | selectattr("split_names") | list | length > 1 %} ({{ c.name }}){% endif %}</option>
+          {% endfor %}{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="grid2">
+      <label data-field="position">Miejsce w tabeli (liga)<input name="league_position" type="number" min="1" max="40" value="{{ rf.league_position or '' }}"></label>
+      <label data-field="stage"><span data-stage-label>Etap (puchar, play-off)</span>{{ select("stage", stages.items(), rf.stage, placeholder="-") }}</label>
     </div>
     <div class="grid5">
       <label>Zwycięstwa<input name="wins" type="number" min="0" value="{{ rf.wins or '' }}"></label>
@@ -58,7 +66,7 @@
   <div class="season-head">
     <h2>{{ b.season }}</h2>
     {% if b.club_id %}<span>{{ club(b.club_id, b.club_name, logo_url) }}</span>{% endif %}
-    {% for t in b.trophies %}<span class="tag tag-gold">🏆 {{ t.competition_name }}</span>{% endfor %}
+    {% for t in b.trophies %}<span class="tag tag-gold">🏆 {{ competition_label(t) }}</span>{% endfor %}
     <a class="small season-link" href="/careers/{{ career.id }}/squad?season={{ b.season | urlencode }}">kadra sezonu →</a>
   </div>
   {% if b.results %}
@@ -67,8 +75,8 @@
     <tbody>
     {% for r in b.results %}
     <tr>
-      <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ r.competition_name }}</a>{% if r.club_id != b.club_id %} <span class="muted small">({{ r.club_name }})</span>{% endif %}</td>
-      <td>{% if r in b.trophies %}<strong>🏆 {{ result_text(r.competition_type, r.league_position, r.stage) }}</strong>{% else %}{{ result_text(r.competition_type, r.league_position, r.stage) }}{% endif %}</td>
+      <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a>{% if r.club_id != b.club_id %} <span class="muted small">({{ r.club_name }})</span>{% endif %}</td>
+      <td>{% if r in b.trophies %}<strong>🏆 {{ describe_result(r) }}</strong>{% else %}{{ describe_result(r) }}{% endif %}</td>
       <td class="num">{{ wdl(r) }}</td>
       <td class="num">{{ goals(r) }}</td>
       <td><form method="post" action="/careers/{{ career.id }}/results/{{ r.id }}/delete"><button class="btn btn-ghost small" type="submit" title="Usuń wynik">Usuń</button></form></td>

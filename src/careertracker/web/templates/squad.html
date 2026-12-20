@@ -37,7 +37,7 @@
   </div>
   {% if results %}
   <p class="small">
-    {% for r in results %}<span class="result-chip">{% if is_trophy(r.competition_type, r.league_position, r.stage) %}🏆 {% endif %}{{ r.competition_name }}: {{ result_text(r.competition_type, r.league_position, r.stage) }}</span>{% endfor %}
+    {% for r in results %}<span class="result-chip">{% if result_trophy(r) %}🏆 {% endif %}{{ competition_label(r) }}: {{ describe_result(r) }}</span>{% endfor %}
   </p>
   {% endif %}
 </section>

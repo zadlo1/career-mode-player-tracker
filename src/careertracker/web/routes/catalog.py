@@ -258,11 +258,7 @@ def _club_context(conn, club: dict, logos_) -> dict:
         "countries": svc.sort_countries(cat.list_countries(conn)),
         "careers": careers,
         "results": results,
-        "trophies": [
-            r
-            for r in results
-            if comp.is_trophy(r["competition_type"], r["league_position"], r["stage"])
-        ],
+        "trophies": [r for r in results if comp.result_trophy(r)],
         "result_text": comp.result_text,
         "origin_players": sorted(
             repo.list_players(conn, "p.origin_club_id = ?", (club["id"],)),

@@ -735,3 +735,62 @@ def test_add_player_form_defaults_origin_to_career_club(client, setup):
 def test_season_update_message_for_career_without_players(client, world):
     page = client.get(f"/season-update?career={world['career']}").text
     assert "nie ma jeszcze zawodników" in page
+
+
+def test_liga_mx_apertura_and_clausura(client, setup):
+    response = client.post(
+        "/competitions",
+        data={
+            "name": "Liga MX",
+            "type": "league",
+            "country_id": setup["pl"],
+            "tier": "1",
+            "split_names": "Apertura, Clausura",
+            "has_playoffs": "1",
+        },
+        follow_redirects=False,
+    )
+    mx = response.headers["location"].rsplit("/", 1)[1]
+    assert "turnieje: Apertura, Clausura" in client.get(f"/competitions/{mx}").text
+    url = setup["player_url"]
+    client.post(f"{url}/seasons", data=season_form("2026/27", 18, 62))
+    career = f"/careers/{setup['career']}"
+    page = client.get(career).text
+    assert (
+        'data-splits="Apertura, Clausura"' in page and 'data-for="' + mx + '"' in page
+    )
+
+    apertura = client.post(
+        f"{career}/results",
+        data={
+            "season": "2026/27",
+            "competition_id": mx,
+            "phase": "Apertura",
+            "league_position": "1",
+            "stage": "sf",
+        },
+    )
+    assert "Liga MX · Apertura 2026/27 - 1. miejsce · play-off: Półfinał" in flash(
+        apertura
+    )
+    client.post(
+        f"{career}/results",
+        data={
+            "season": "2026/27",
+            "competition_id": mx,
+            "phase": "Clausura",
+            "league_position": "6",
+            "stage": "winner",
+        },
+    )
+    page = client.get(career).text
+    assert "Liga MX · Apertura" in page and "Liga MX · Clausura" in page
+    # tytuł tylko za wygraną liguillę Clausury, nie za 1. miejsce w Aperturze
+    assert page.count("🏆 × 1") == 1 and "Liga MX · Clausura</strong>" in page
+    player = client.get(url).text
+    assert "Liga MX · Clausura" in player and "Gablota trofeów" in player
+    missing_phase = client.post(
+        f"{career}/results",
+        data={"season": "2026/27", "competition_id": mx, "league_position": "3"},
+    )
+    assert missing_phase.status_code == 422

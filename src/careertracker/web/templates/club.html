@@ -92,8 +92,8 @@
         <tr class="group-row"><td colspan="4"><a class="plain" href="/careers/{{ rows[0].career_id }}#season-{{ season }}">{{ season }}</a></td></tr>
         {% for r in rows %}
         <tr>
-          <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ r.competition_name }}</a></td>
-          <td>{% if r in trophies %}<strong>🏆 {{ result_text(r.competition_type, r.league_position, r.stage) }}</strong>{% else %}{{ result_text(r.competition_type, r.league_position, r.stage) }}{% endif %}</td>
+          <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a></td>
+          <td>{% if r in trophies %}<strong>🏆 {{ describe_result(r) }}</strong>{% else %}{{ describe_result(r) }}{% endif %}</td>
           <td class="num">{{ wdl(r) }}</td><td class="num">{{ goals(r) }}</td>
         </tr>
         {% endfor %}
