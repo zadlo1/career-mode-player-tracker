@@ -36,7 +36,7 @@
     <tbody>
     {% for c in items %}
     <tr>
-      <td class="name"><a class="plain" href="/competitions/{{ c.id }}">{{ c.name }}</a></td>
+      <td class="name">{% set lu = competition_logo_url(c.id) %}{% if lu %}<img class="logo comp-logo" src="{{ lu }}" alt="">{% endif %}<a class="plain" href="/competitions/{{ c.id }}">{{ c.name }}</a></td>
       <td>{% if c.country_name %}{{ flag(c.country_code) }}{{ c.country_name }}{% else %}{{ c.region or "-" }}{% endif %}</td>
       {% if type == "league" %}<td class="num">{{ c.tier or "-" }}</td>{% endif %}
     </tr>

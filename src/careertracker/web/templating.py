@@ -6,6 +6,7 @@ from urllib.parse import quote, unquote
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 
 from careertracker import __version__
 from careertracker.domain.competitions import (
@@ -36,6 +37,15 @@ def asset_url(path: str) -> str:
     file = STATIC_DIR / path
     version = file.stat().st_mtime_ns if file.exists() else 0
     return f"/static/{path}?v={version}"
+
+
+@pass_context
+def competition_logo_url(context, competition_id) -> str | None:
+    """Adres logo rozgrywek (z katalogu danych bieżącej aplikacji) albo None."""
+    request = context.get("request")
+    if request is None or competition_id is None:
+        return None
+    return request.app.state.competition_logos.url(competition_id)
 
 
 def flag_url(code) -> str | None:
@@ -73,6 +83,7 @@ env.filters.update(
 )
 env.globals.update(
     asset_url=asset_url,
+    competition_logo_url=competition_logo_url,
     result_trophy=result_trophy,
     describe_result=describe_result,
     competition_label=competition_label,

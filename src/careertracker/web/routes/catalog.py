@@ -190,7 +190,40 @@ async def delete_competition(
         context |= {"delete_errors": errors}
         return render(request, "competition.html", context, status_code=422)
     cat.delete_competition(conn, competition_id)
+    request.app.state.competition_logos.delete(competition_id)
     return redirect("/competitions", f"Usunięto: {competition['name']}")
+
+
+@router.post("/competitions/{competition_id}/logo", response_class=HTMLResponse)
+async def save_competition_logo(
+    request: Request, competition_id: int, conn: Conn, logos_: Logos
+):
+    competition = _or_404(cat.get_competition(conn, competition_id), "rozgrywki")
+    form = await request.form()
+    logo = form.get("logo")
+    try:
+        if not isinstance(logo, UploadFile):
+            raise ValueError("Wybierz plik z logo.")
+        request.app.state.competition_logos.save(
+            competition_id, await logo.read(), logo.filename or ""
+        )
+    except ValueError as error:
+        context = _competition_context(conn, competition, logos_, None)
+        context |= {"logo_errors": [str(error)]}
+        return render(request, "competition.html", context, status_code=422)
+    return redirect(
+        f"/competitions/{competition_id}", f"Zapisano logo: {competition['name']}"
+    )
+
+
+@router.post("/competitions/{competition_id}/logo/delete", response_class=HTMLResponse)
+def delete_competition_logo(request: Request, competition_id: int, conn: Conn):
+    competition = _or_404(cat.get_competition(conn, competition_id), "rozgrywki")
+    removed = request.app.state.competition_logos.delete(competition_id)
+    message = "Usunięto logo" if removed else "Te rozgrywki nie miały logo"
+    return redirect(
+        f"/competitions/{competition_id}", f"{message}: {competition['name']}"
+    )
 
 
 # ---------- kluby ----------

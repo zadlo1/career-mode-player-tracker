@@ -9,7 +9,7 @@ from careertracker import __version__
 from careertracker.config import Settings, load_settings
 from careertracker.db.database import Database
 from careertracker.services.backup import automatic_backup
-from careertracker.services.images import ClubLogos, PlayerPhotos
+from careertracker.services.images import ClubLogos, CompetitionLogos, PlayerPhotos
 from careertracker.web.routes import (
     backup,
     careers,
@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = Database(settings.db_path)
     app.state.logos = ClubLogos(settings.club_logos_dir)
+    app.state.competition_logos = CompetitionLogos(settings.competition_logos_dir)
     app.state.photos = PlayerPhotos(settings.player_photos_dir)
 
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")

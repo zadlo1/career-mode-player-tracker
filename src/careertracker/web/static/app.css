@@ -348,6 +348,10 @@ a.plain:hover { text-decoration: underline; }
 .trophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .trophy { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 10px; background: var(--hover); }
 .trophy-count { font-size: 18px; font-weight: 700; }
+.trophy-logo { width: 40px; height: 40px; object-fit: contain; margin-bottom: 4px; }
+.comp-logo { width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; }
+.comp-head { display: flex; align-items: center; gap: 16px; margin-bottom: 4px; }
+.comp-head h1 { margin: 0; }
 details > summary.small { cursor: pointer; margin-top: 12px; color: var(--muted); }
 
 /* ---------- kadra sezonu ---------- */

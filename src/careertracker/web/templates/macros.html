@@ -12,6 +12,10 @@
 {% set url = code | flag_url %}{% if url %}<img class="flag" src="{{ url }}" alt="">{% endif %}
 {%- endmacro %}
 
+{% macro comp_mark(logo_url, code) -%}
+{% if logo_url %}<img class="logo comp-logo" src="{{ logo_url }}" alt="">{% else %}{{ flag(code) }}{% endif %}
+{%- endmacro %}
+
 {% macro country(id, name, code, link=True) -%}
 {% if name %}{{ flag(code) }}{% if link %}<a class="plain" href="/countries/{{ id }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% endif %}
 {%- endmacro %}

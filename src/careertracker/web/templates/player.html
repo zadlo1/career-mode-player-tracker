@@ -35,7 +35,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
   <h2>Gablota trofeów <span class="muted small">({{ trophies | length }})</span></h2>
   <div class="trophies">
     {% for t in cabinet %}
-    <div class="trophy"><span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong><a class="plain" href="/competitions/{{ t.competition_id }}">{{ t.name }}</a></strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
+    <div class="trophy">{% set lu = competition_logo_url(t.competition_id) %}{% if lu %}<img class="trophy-logo" src="{{ lu }}" alt="">{% endif %}<span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong><a class="plain" href="/competitions/{{ t.competition_id }}">{{ t.name }}</a></strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
     {% endfor %}
   </div>
   <p class="hint">Trofea zespołu z sezonów, w których zawodnik był w kadrze.</p>

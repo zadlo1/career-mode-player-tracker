@@ -1,5 +1,6 @@
 import io
 import re
+import zipfile
 
 import pytest
 from PIL import Image
@@ -794,3 +795,36 @@ def test_liga_mx_apertura_and_clausura(client, setup):
         data={"season": "2026/27", "competition_id": mx, "league_position": "3"},
     )
     assert missing_phase.status_code == 422
+
+
+def test_competition_logo(client, setup, settings):
+    url = f"/competitions/{setup['ekstraklasa']}"
+    response = client.post(f"{url}/logo", files={"logo": ("e.png", png(), "image/png")})
+    assert "Zapisano logo: Ekstraklasa" in flash(response)
+    page = client.get(url).text
+    logo = re.search(r'src="(/media/competitions/\d+\?v=\d+)"', page).group(1)
+    assert client.get(logo).headers["content-type"] == "image/png"
+    assert logo.split("?")[0] in client.get("/competitions").text
+    # logo przy wynikach i w gablocie trofeów kariery
+    career = f"/careers/{setup['career']}"
+    client.post(
+        f"{career}/results",
+        data={
+            "season": "2026/27",
+            "competition_id": setup["ekstraklasa"],
+            "league_position": "1",
+        },
+    )
+    career_page = client.get(career).text
+    assert (
+        'class="trophy-logo"' in career_page and 'class="logo comp-logo"' in career_page
+    )
+    # kopia zapasowa zawiera loga rozgrywek
+    full = client.get("/backup/full.zip").content
+    names = zipfile.ZipFile(io.BytesIO(full)).namelist()
+    assert f"images/competitions/{setup['ekstraklasa']}.png" in names
+    bad = client.post(f"{url}/logo", files={"logo": ("e.gif", b"x", "image/gif")})
+    assert bad.status_code == 422
+    client.post(f"{url}/logo/delete")
+    assert "/media/competitions/" not in client.get(url).text
+    assert client.get(logo).status_code == 404

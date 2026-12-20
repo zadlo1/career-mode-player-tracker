@@ -33,7 +33,7 @@ KEEP_AUTOMATIC = 10
 MAX_RESTORE_BYTES = 200 * 1024 * 1024
 BACKUP_NAME = re.compile(r"^careertracker-[0-9]{8}-[0-9]{6}(-[a-z-]+)?\.zip$")
 AUTOMATIC_NAME = re.compile(r"^careertracker-[0-9]{8}-[0-9]{6}\.zip$")
-IMAGE_NAME = re.compile(r"^images/(clubs|players)/[0-9]+\.(png|svg)$")
+IMAGE_NAME = re.compile(r"^images/(clubs|competitions|players)/[0-9]+\.(png|svg)$")
 
 
 def _snapshot(db: Database) -> bytes:
@@ -47,8 +47,16 @@ def _snapshot(db: Database) -> bytes:
             target.close()
 
 
+def _image_folders(settings: Settings):
+    return (
+        settings.club_logos_dir,
+        settings.competition_logos_dir,
+        settings.player_photos_dir,
+    )
+
+
 def _images(settings: Settings):
-    for folder in (settings.club_logos_dir, settings.player_photos_dir):
+    for folder in _image_folders(settings):
         if folder.exists():
             for path in sorted(folder.iterdir()):
                 name = f"images/{folder.name}/{path.name}"
@@ -204,7 +212,7 @@ def restore(db: Database, settings: Settings, data: bytes, filename: str) -> Pat
             source.close()
 
     if images:
-        for folder in (settings.club_logos_dir, settings.player_photos_dir):
+        for folder in _image_folders(settings):
             if folder.exists():
                 for path in folder.iterdir():
                     path.unlink()

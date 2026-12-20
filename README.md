@@ -16,7 +16,7 @@ Aplikacja działa na FastAPI + HTMX. Poprzednia wersja (Streamlit) jest dostępn
   osiągnięty etap pucharu, bilans zwycięstw, remisów i porażek oraz bramki. Trofea
   (1. miejsce w lidze, wygrany puchar) liczą się same, a kariera ma gablotę trofeów,
 - **słowniki**: państwa (gotowa lista z flagami), rozgrywki (ligi i puchary krajowe,
-  w tym kilka pucharów w jednym kraju, oraz rozgrywki kontynentalne) i kluby z logo.
+  w tym kilka pucharów w jednym kraju, oraz rozgrywki kontynentalne) i kluby, wszystko z logo.
   Klub i liga należą do państwa, a liga klubu jest zapisywana w czasie (awanse i
   spadki). Liga może mieć kilka turniejów w sezonie (np. Apertura i Clausura w Liga MX)
   i mistrza wyłanianego w fazie play-off; każdy turniej to osobny wynik i osobne trofeum,
