@@ -256,7 +256,9 @@ async def add_club(request: Request, conn: Conn, logos_: Logos):
     form = await form_data(request)
     data, errors = svc.parse_club_form(form, _ids(cat.list_countries(conn)))
     league = None
-    if form.get("league_id") or form.get("from_season"):
+    # liga jest opcjonalna; "Od sezonu" jest wypełnione z góry, więc liczy się
+    # tylko wtedy, gdy wybrano ligę
+    if form.get("league_id"):
         league, league_errors = svc.parse_club_league_form(
             form, _ids(cat.list_leagues(conn))
         )

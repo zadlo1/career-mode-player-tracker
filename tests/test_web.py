@@ -846,3 +846,31 @@ def test_origin_is_called_initial_club(client, setup):
     assert "Klub początkowy" in listing and "Skąd przyszedł" not in listing
     assert "Klub początkowy (opcjonalnie)" in listing
     assert "Klub początkowy" in client.get("/rankings").text
+
+
+def test_add_club_without_league_with_prefilled_season(client, setup):
+    # formularz wysyła wypełnione "Od sezonu" nawet bez wybranej ligi
+    response = client.post(
+        "/clubs",
+        data={
+            "name": "Club Atlético Sarmiento",
+            "country_id": setup["pl"],
+            "league_id": "",
+            "from_season": "2026/27",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    page = client.get(response.headers["location"]).text
+    assert "Club Atlético Sarmiento" in page and "Brak zapisanej ligi" in page
+    # z ligą sezon nadal jest wymagany
+    bad = client.post(
+        "/clubs",
+        data={
+            "name": "Inny",
+            "country_id": setup["pl"],
+            "league_id": setup["ekstraklasa"],
+            "from_season": "",
+        },
+    )
+    assert bad.status_code == 422 and "Sezon wpisz" in bad.text
