@@ -282,7 +282,7 @@ def test_player_page_shows_career_club_and_league(client, setup):
     client.post(f"{url}/seasons", data=season_form("2027/28", 19, 68, "2 500 000"))
     page = client.get(url).text
     assert "Lech Poznań" in page and "Ekstraklasa" in page
-    assert "przyszedł z" in page and "Wisła Kraków" in page
+    assert "klub początkowy:" in page and "Wisła Kraków" in page
     assert page.count('class="chart"') == 2
     assert "Szacowany potencjał" in page
 
@@ -836,3 +836,10 @@ def test_add_club_form_prefills_current_season(client, setup):
     assert 'name="from_season" value="2027/28"' in page
     assert "combo-input" in client.get("/static/app.js").text
     assert "select-search" not in client.get("/static/app.css").text
+
+
+def test_origin_is_called_initial_club(client, setup):
+    listing = client.get("/players").text
+    assert "Klub początkowy" in listing and "Skąd przyszedł" not in listing
+    assert "Klub początkowy (opcjonalnie)" in listing
+    assert "Klub początkowy" in client.get("/rankings").text

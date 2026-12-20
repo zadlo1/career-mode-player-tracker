@@ -282,7 +282,7 @@
     sync();
   }
 
-  // ---------- klub kariery jako domyślny klub pochodzenia ----------
+  // ---------- klub kariery jako domyślny klub początkowy ----------
 
   function careerDefaults(form) {
     try {

@@ -61,7 +61,7 @@ def _form_options(conn: sqlite3.Connection) -> dict:
     return {
         "careers": careers,
         "career_options": [(c["id"], career_label(c)) for c in careers],
-        # obecny klub każdej kariery: domyślny klub pochodzenia nowego zawodnika
+        # obecny klub każdej kariery: domyślny klub początkowy nowego zawodnika
         "career_clubs": {c["id"]: c["club_id"] for c in careers},
         "countries": sort_countries(cat.list_countries(conn)),
         "clubs": cat.list_clubs(conn),

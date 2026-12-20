@@ -24,7 +24,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
     <h1>{{ player.shown_name }} {{ pos(player.position) }}{% if player.is_academy %}<span class="tag tag-academy">wychowanek</span>{% endif %}{% if player.is_generated %}<span class="tag">wygenerowany</span>{% endif %}</h1>
     {% if player.name != player.shown_name %}<div class="sub">{{ player.name }}</div>{% endif %}
     <div class="sub">{{ nationality(player) }}</div>
-    <div class="club-line">{% if player.origin_club %}<span class="muted small">przyszedł z</span> {{ club(player.origin_club_id, player.origin_club, logo_url, big=True) }}{% else %}<span class="muted">Wychowanek / brak klubu pochodzenia</span>{% endif %}</div>
+    <div class="club-line">{% if player.origin_club %}<span class="muted small">klub początkowy:</span> {{ club(player.origin_club_id, player.origin_club, logo_url, big=True) }}{% else %}<span class="muted">Brak klubu początkowego</span>{% endif %}</div>
     <div class="sub"><a class="plain" href="/careers/{{ player.career_id }}">FC {{ player.game }} · {{ player.manager_name }}</a>{% if status_text %} · {{ status_text }}{% endif %}</div>
   </div>
   <div class="player-actions">{% include "partials/favorite.html" %}</div>

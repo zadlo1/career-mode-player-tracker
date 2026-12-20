@@ -31,7 +31,7 @@
     <label>Szukaj zawodnika<input type="search" name="search" value="{{ filters.search }}" placeholder="też po pełnym nazwisku"></label>
     <label>Kariera{{ select("career", career_options, filters.career_id, placeholder="Wszystkie") }}</label>
     <label>Narodowość{{ select("country", used_countries, filters.nationality_id, placeholder="Wszystkie") }}</label>
-    <label>Klub pochodzenia{{ select("origin", used_origins, filters.origin_club_id, placeholder="Wszystkie") }}</label>
+    <label>Klub początkowy{{ select("origin", used_origins, filters.origin_club_id, placeholder="Wszystkie") }}</label>
     <label>Typ zawodnika{{ select("type", type_options.items(), filters.type) }}</label>
     <label>Status w klubie{{ select("status", status_options.items(), filters.status) }}</label>
     <label>Sortuj po{{ select("sort", sort_options.items(), filters.sort) }}</label>

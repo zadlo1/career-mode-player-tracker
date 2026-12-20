@@ -28,7 +28,7 @@
     <div class="club-tile">
       <span class="club-tile-label">Zawodnicy</span>
       <span class="club-tile-value">{{ origin_players | length }}</span>
-      <span class="muted small">z tego klubu</span>
+      <span class="muted small">z tym klubem początkowym</span>
     </div>
     <div class="club-tile">
       <span class="club-tile-label">Kariery</span>
@@ -43,7 +43,7 @@
   <div class="club-main">
     <section class="card">
       <div class="section-head">
-        <h2>Zawodnicy z tego klubu</h2>
+        <h2>Zawodnicy, dla których to klub początkowy</h2>
         {% if origin_players %}<span class="muted small">kliknij nagłówek, żeby posortować</span>{% endif %}
       </div>
       {% if origin_players %}
@@ -78,7 +78,7 @@
       </table></div>
       {% if origin_players | selectattr("is_academy") | list %}<p class="hint"><span class="academy-dot">W</span> wychowanek akademii</p>{% endif %}
       {% else %}
-      <p class="muted">Żaden zawodnik w bazie nie ma tego klubu jako klubu pochodzenia.</p>
+      <p class="muted">Żaden zawodnik w bazie nie ma tego klubu jako klubu początkowego.</p>
       {% endif %}
     </section>
 
