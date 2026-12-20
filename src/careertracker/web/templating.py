@@ -40,6 +40,33 @@ def asset_url(path: str) -> str:
 
 
 @pass_context
+def profile_switcher(context) -> dict | None:
+    """Kariery do przełącznika w pasku i aktualny wybór (None bez karier)."""
+    from careertracker.db import catalog as cat
+    from careertracker.services.catalog import career_label
+    from careertracker.web.profile import ALL_CAREERS, profile
+
+    request = context.get("request")
+    if request is None:
+        return None
+    with request.app.state.db.connect() as conn:
+        careers = cat.list_careers(conn)
+    if not careers:
+        return None
+    current = profile(request)
+    ids = {str(c["id"]) for c in careers}
+    if current != ALL_CAREERS and current not in ids:
+        current = str(careers[0]["id"])  # domyślnie najnowsza kariera
+    return {
+        "options": [(str(c["id"]), career_label(c)) for c in careers],
+        "current": current,
+        "all": ALL_CAREERS,
+        "next": request.url.path
+        + (f"?{request.url.query}" if request.url.query else ""),
+    }
+
+
+@pass_context
 def competition_logo_url(context, competition_id) -> str | None:
     """Adres logo rozgrywek (z katalogu danych bieżącej aplikacji) albo None."""
     request = context.get("request")
@@ -84,6 +111,7 @@ env.filters.update(
 env.globals.update(
     asset_url=asset_url,
     competition_logo_url=competition_logo_url,
+    profile_switcher=profile_switcher,
     result_trophy=result_trophy,
     describe_result=describe_result,
     competition_label=competition_label,

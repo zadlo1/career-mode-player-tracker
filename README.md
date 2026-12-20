@@ -10,6 +10,10 @@ Aplikacja działa na FastAPI + HTMX. Poprzednia wersja (Streamlit) jest dostępn
 - **strona startowa**: pulpit bieżącej kariery (klub, sezon, wartość kadry, trofea,
   wyniki ostatniego sezonu, liderzy kadry, ostatnie transfery, szybkie akcje), a przy
   pustej bazie lista pierwszych kroków,
+- **profile karier**: przełącznik „Profil” w górnym pasku wybiera karierę, a pulpit,
+  lista zawodników, rankingi i aktualizacja sezonu domyślnie pokazują tylko ją.
+  Profil „Wszystkie kariery” to porównanie karier: bilans, % zwycięstw, punkty na
+  mecz, bramki, trofea (z wyróżnieniem najlepszej kariery) i wspólna gablota,
 - **kariery**: gra i menedżer (nazwisko, narodowość). Menedżer może w trakcie kariery
   zmieniać kluby; zapisywane jest, od którego sezonu prowadzi który klub,
 - **wyniki zespołu** w każdym sezonie i w każdych rozgrywkach: miejsce w lidze albo

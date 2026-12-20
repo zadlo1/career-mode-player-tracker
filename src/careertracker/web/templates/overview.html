@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "macros.html" import flag, ovr %}
+{% set active = "home" %}
+{% block title %}Wszystkie kariery · Career Mode Tracker{% endblock %}
+
+{% macro lead(key, career_id) -%}{% if leaders[key] == career_id %} class="leader"{% endif %}{%- endmacro %}
+
+{% block content %}
+<div class="page-head-row">
+  <div>
+    <h1>Wszystkie kariery</h1>
+    <p class="muted">Porównanie {{ summaries | length }} {{ "kariery" if summaries | length == 1 else "karier" }} · łącznie {{ trophy_total }} {{ "trofeum" if trophy_total == 1 else "trofeów" }}. Wyróżnione są najlepsze wyniki w każdej kategorii.</p>
+  </div>
+</div>
+
+<div class="career-cards">
+  {% for s in summaries %}
+  {% set c = s.career %}
+  <a class="card career-card plain" href="/careers/{{ c.id }}">
+    <div class="career-card-head">
+      {% set logo = logo_url(c.club_id) %}
+      {% if logo %}<img class="career-card-logo" src="{{ logo }}" alt="">{% endif %}
+      <div>
+        <div class="name">{{ c.manager_name }}</div>
+        <div class="muted small">{{ flag(c.manager_country_code) }}FC {{ c.game }}{% if c.name %} · {{ c.name }}{% endif %}</div>
+      </div>
+    </div>
+    <div class="muted small career-card-clubs">{{ s.clubs | join(" → ") or "-" }}</div>
+    <div class="career-card-stats">
+      <div><strong>🏆 {{ s.trophies | length }}</strong><span>trofea</span></div>
+      <div><strong>{{ s.seasons }}</strong><span>sezony</span></div>
+      <div><strong>{{ (s.win_rate | percent) if s.win_rate is not none else "-" }}</strong><span>zwycięstw</span></div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+<section class="card">
+  <h2>Porównanie</h2>
+  <div class="table-wrap"><table class="table sortable compare">
+    <thead><tr>
+      <th data-sort="text">Kariera</th>
+      <th data-sort="text">Kluby</th>
+      <th class="num" data-sort="num">Sezony</th>
+      <th class="num" data-sort="num">Mecze</th>
+      <th class="num" data-sort="num" title="Zwycięstwa-remisy-porażki">Z-R-P</th>
+      <th class="num" data-sort="num">% zwycięstw</th>
+      <th class="num" data-sort="num" title="Punkty na mecz (3 za zwycięstwo, 1 za remis)">Pkt / mecz</th>
+      <th class="num" data-sort="num">Bramki</th>
+      {% for key, label in trophy_types.items() %}<th class="num" data-sort="num">{{ label }}</th>{% endfor %}
+      <th class="num" data-sort="num">Trofea</th>
+      <th class="num" data-sort="num">Zawodnicy</th>
+      <th data-sort="num">Najlepszy zawodnik</th>
+    </tr></thead>
+    <tbody>
+    {% for s in summaries %}
+    {% set c = s.career %}
+    <tr>
+      <td data-value="{{ c.manager_name }}"><div class="name"><a class="plain" href="/careers/{{ c.id }}">{{ c.manager_name }}</a></div><div class="sub">FC {{ c.game }}{% if s.first_season %} · {{ s.first_season }}{% if s.last_season != s.first_season %} – {{ s.last_season }}{% endif %}{% endif %}</div></td>
+      <td class="small">{{ s.clubs | join(" → ") or "-" }}</td>
+      <td class="num"{{ lead("seasons", c.id) }}>{{ s.seasons }}</td>
+      <td class="num">{{ s.matches or "-" }}</td>
+      <td class="num" data-value="{{ s.wins }}">{% if s.matches %}<span class="wdl"><b class="w">{{ s.wins }}</b>-<b class="d">{{ s.draws }}</b>-<b class="l">{{ s.losses }}</b></span>{% else %}-{% endif %}</td>
+      <td class="num" data-value="{{ s.win_rate if s.win_rate is not none else '' }}"{{ lead("win_rate", c.id) }}>{{ (s.win_rate | percent) if s.win_rate is not none else "-" }}</td>
+      <td class="num" data-value="{{ s.points_per_match if s.points_per_match is not none else '' }}"{{ lead("points", c.id) }}>{{ ("%.2f" | format(s.points_per_match)) | replace(".", ",") if s.points_per_match is not none else "-" }}</td>
+      <td class="num" data-value="{{ s.goals_for }}"{{ lead("goals", c.id) }}>{% if s.matches %}{{ s.goals_for }}:{{ s.goals_against }}{% else %}-{% endif %}</td>
+      {% for key, label in trophy_types.items() %}<td class="num">{{ s.trophies_of(key) or "-" }}</td>{% endfor %}
+      <td class="num" data-value="{{ s.trophies | length }}"{{ lead("trophies", c.id) }}><strong>{{ s.trophies | length }}</strong></td>
+      <td class="num">{{ s.players }}</td>
+      <td data-value="{{ s.best_player.max_ovr if s.best_player else '' }}">{% if s.best_player %}{{ ovr(s.best_player.max_ovr) }} <a class="plain" href="/players/{{ s.best_player.id }}">{{ s.best_player.shown_name }}</a>{% else %}<span class="muted">-</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hint">Bilans i bramki to suma zapisanych wyników zespołu we wszystkich rozgrywkach. Kliknij nagłówek, żeby posortować.</p>
+</section>
+
+{% if cabinet %}
+<section class="card">
+  <h2>Wszystkie trofea</h2>
+  <div class="trophies">
+    {% for t in cabinet %}
+    <div class="trophy">{% set lu = competition_logo_url(t.competition_id) %}{% if lu %}<img class="trophy-logo" src="{{ lu }}" alt="">{% endif %}<span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong><a class="plain" href="/competitions/{{ t.competition_id }}">{{ t.name }}</a></strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<p class="muted small">To profil „Wszystkie kariery”: listy zawodników i rankingi pokazują teraz dane ze wszystkich karier. Wybierz konkretną karierę w przełączniku u góry, żeby wrócić do jej pulpitu.</p>
+{% endblock %}

@@ -18,6 +18,7 @@ from careertracker.web.routes import (
     media,
     model,
     players,
+    profile,
     rankings,
     season_update,
 )
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         catalog,
         model,
         backup,
+        profile,
         media,
     ):
         app.include_router(module.router)

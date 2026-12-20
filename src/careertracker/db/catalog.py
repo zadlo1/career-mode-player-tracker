@@ -273,8 +273,9 @@ def club_league_history(conn: sqlite3.Connection, club_id: int) -> list[dict]:
 def all_career_clubs(conn: sqlite3.Connection) -> list[dict]:
     return _rows(
         conn.execute(
-            "SELECT career_id, club_id, from_season FROM career_clubs "
-            "ORDER BY career_id, from_season"
+            "SELECT cc.career_id, cc.club_id, cc.from_season, k.name AS club_name "
+            "FROM career_clubs cc JOIN clubs k ON k.id = cc.club_id "
+            "ORDER BY cc.career_id, cc.from_season"
         )
     )
 

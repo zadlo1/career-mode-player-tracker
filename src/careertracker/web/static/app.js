@@ -292,6 +292,13 @@
     }
   }
 
+  // lista z data-autosubmit (przełącznik profilu) wysyła formularz od razu
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("select[data-autosubmit]")) {
+      event.target.form.submit();
+    }
+  });
+
   document.addEventListener("change", (event) => {
     const career = event.target.closest && event.target.closest("form[data-career-clubs] select[name=career_id]");
     if (!career) return;
@@ -383,4 +390,63 @@
   });
   // Tabela zawodników jest podmieniana przez HTMX po zmianie filtrów.
   document.addEventListener("htmx:afterSwap", (event) => prepare(event.target));
+})();
+
+// ---------- następny / poprzedni zawodnik ----------
+// Kliknięcie zawodnika w tabeli lub liście zapamiętuje kolejność widocznych
+// zawodników (po filtrach i sortowaniu), a karta zawodnika pokazuje strzałki.
+(function () {
+  const KEY = "playerNav";
+  const PLAYER_PATH = /^\/players\/(\d+)$/;
+  const store = {
+    get() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { return null; } },
+    set(v) { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* brak pamięci */ } },
+  };
+
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[href]");
+    if (!link || link.closest("#player-nav")) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || !PLAYER_PATH.test(url.pathname)) return;
+    const list = link.closest("table, ol, ul");
+    if (!list) return;
+    const ids = [], names = [];
+    list.querySelectorAll("a[href]").forEach((a) => {
+      const u = new URL(a.href, location.href);
+      const m = u.search ? null : u.pathname.match(PLAYER_PATH);
+      if (!m || ids.includes(m[1])) return;
+      const row = a.closest("tr, li");
+      if (row && row.offsetParent === null) return;  // ukryty wiersz
+      ids.push(m[1]);
+      names.push(a.textContent.trim().replace(/\s+/g, " "));
+    });
+    if (ids.length > 1) store.set({ ids, names, back: location.pathname + location.search, title: document.title.split(" · ")[0] });
+  }, true);
+
+  const nav = document.getElementById("player-nav");
+  if (!nav) return;
+  const data = store.get();
+  const id = nav.dataset.playerId;
+  if (!data || !Array.isArray(data.ids)) return;
+  const i = data.ids.indexOf(id);
+  if (i < 0) return;
+  const back = nav.querySelector('[data-nav="back"]');
+  back.href = data.back;
+  back.textContent = "← " + (data.title || "Wróć do listy");
+  const setLink = (el, j) => {
+    if (j < 0 || j >= data.ids.length) { el.setAttribute("aria-disabled", "true"); el.removeAttribute("href"); el.querySelector("span").textContent = el.dataset.nav === "next" ? "Następny" : "Poprzedni"; return; }
+    el.href = "/players/" + data.ids[j];
+    el.querySelector("span").textContent = data.names[j];
+  };
+  const prev = nav.querySelector('[data-nav="prev"]'), next = nav.querySelector('[data-nav="next"]');
+  setLink(prev, i - 1);
+  setLink(next, i + 1);
+  nav.querySelector('[data-nav="pos"]').textContent = (i + 1) + " / " + data.ids.length;
+  nav.querySelector(".player-nav-steps").hidden = false;
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest("input, select, textarea, [contenteditable]")) return;
+    const target = event.key === "ArrowRight" ? next : event.key === "ArrowLeft" ? prev : null;
+    if (target && target.href) location.href = target.href;
+  });
 })();

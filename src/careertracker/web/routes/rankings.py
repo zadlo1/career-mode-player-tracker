@@ -14,6 +14,7 @@ from careertracker.services import rankings as svc
 from careertracker.services.catalog import career_label
 from careertracker.services.images import ClubLogos
 from careertracker.web.deps import Conn, Logos
+from careertracker.web.profile import career_filter
 from careertracker.web.templating import render, templates
 
 router = APIRouter()
@@ -26,7 +27,7 @@ def _context(request: Request, conn: sqlite3.Connection, logos_: ClubLogos) -> d
         return int(q[key]) if q.get(key, "").isdigit() else None
 
     filters = player_svc.PlayerFilters(
-        career_id=number("career"),
+        career_id=career_filter(request),
         favorites=q.get("fav") == "1",
         type=q.get("type", ""),
     )
