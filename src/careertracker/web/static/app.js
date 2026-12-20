@@ -90,7 +90,128 @@
     sortBy(tbody, th.cellIndex, kind, direction);
   }
 
+  // ---------- wyszukiwanie w długich listach wyboru (select.searchable) ----------
+  //
+  // Nad listą pojawia się pole "Szukaj…": wpisany tekst filtruje pozycje (bez
+  // względu na wielkość liter i polskie znaki) i od razu wybiera pierwszą pasującą.
+
+  function normalize(text) {
+    return text
+      .toLowerCase()
+      .replace(/ł/g, "l")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function filterSelect(select, query) {
+    const wanted = normalize(query.trim());
+    let first = null;
+    Array.from(select.options).forEach((option) => {
+      if (!option.value) {
+        option.hidden = false; // "Wybierz…" / "Brak" zostaje zawsze
+        return;
+      }
+      const match = !wanted || normalize(option.textContent).includes(wanted);
+      option.hidden = !match;
+      if (match && first === null) first = option;
+    });
+    select.querySelectorAll("optgroup").forEach((group) => {
+      group.hidden = Array.from(group.children).every((option) => option.hidden);
+    });
+    const current = select.selectedOptions[0];
+    if (wanted && first && (!current || current.hidden || !current.value)) {
+      select.value = first.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  function enhanceSelect(select) {
+    if (select.dataset.searchReady) return;
+    select.dataset.searchReady = "1";
+    const input = document.createElement("input");
+    input.type = "search";
+    input.className = "select-search";
+    input.placeholder = "Szukaj…";
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "Szukaj na liście");
+    input.addEventListener("input", () => filterSelect(select, input.value));
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") event.preventDefault(); // nie wysyłaj formularza
+    });
+    select.parentNode.insertBefore(input, select);
+  }
+
+  // ---------- klub kariery jako domyślny klub pochodzenia ----------
+
+  function careerDefaults(form) {
+    try {
+      return JSON.parse(form.dataset.careerClubs || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  document.addEventListener("change", (event) => {
+    const career = event.target.closest && event.target.closest("form[data-career-clubs] select[name=career_id]");
+    if (!career) return;
+    const form = career.form;
+    const origin = form.querySelector("select[name=origin_club_id]");
+    if (!origin) return;
+    const clubs = careerDefaults(form);
+    const previous = form.dataset.originDefault || "";
+    // podmieniamy tylko podpowiedź, a nie klub wybrany ręcznie
+    if (origin.value === "" || origin.value === previous) {
+      const next = String(clubs[career.value] ?? "");
+      origin.value = next;
+      form.dataset.originDefault = next;
+    }
+  });
+
+  // ---------- formularz wyniku zespołu: pola zależne od rozgrywek ----------
+  //
+  // Liga: miejsce w tabeli (+ etap play-off, gdy liga go ma); puchar: etap.
+  // Liga z kilkoma turniejami (Apertura, Clausura): wybór turnieju.
+
+  function updateResultForm(form) {
+    const competition = form.querySelector("select[name=competition_id]");
+    const option = competition && competition.selectedOptions[0];
+    if (!option) return;
+    const type = option.dataset.type || "";
+    const league = type === "league";
+    const playoffs = option.dataset.playoffs === "1";
+    const show = (field, visible) => {
+      const label = form.querySelector(`[data-field=${field}]`);
+      if (label) label.hidden = !visible;
+    };
+    const phase = form.querySelector("select[name=phase]");
+    let hasPhases = false;
+    if (phase) {
+      Array.from(phase.options).forEach((o) => {
+        if (!o.value) return;
+        o.hidden = o.dataset.for !== option.value;
+        if (!o.hidden) hasPhases = true;
+      });
+      if (phase.selectedOptions[0] && phase.selectedOptions[0].hidden) phase.value = "";
+    }
+    show("phase", hasPhases);
+    show("position", !option.value || league);
+    show("stage", !option.value || !league || playoffs);
+    const stageLabel = form.querySelector("[data-stage-label]");
+    if (stageLabel) {
+      stageLabel.textContent = !option.value
+        ? "Etap (puchar, play-off)"
+        : league ? "Etap fazy play-off (puste = bez awansu)" : "Osiągnięty etap";
+    }
+  }
+
+  document.addEventListener("change", (event) => {
+    const form = event.target.closest && event.target.closest("form[data-result-form]");
+    if (form && event.target.name === "competition_id") updateResultForm(form);
+  });
+
   function prepare(root) {
+    root.querySelectorAll("form[data-result-form]").forEach(updateResultForm);
+    root.querySelectorAll("select.searchable").forEach(enhanceSelect);
     root.querySelectorAll("table.sortable th[data-sort]").forEach((th) => {
       th.tabIndex = 0;
       th.title = th.title || "Kliknij, żeby sortować (kolejne kliknięcia zmieniają kierunek i wyłączają sortowanie)";

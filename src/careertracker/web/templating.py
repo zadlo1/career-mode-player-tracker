@@ -8,6 +8,12 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from careertracker import __version__
+from careertracker.domain.competitions import (
+    competition_label,
+    describe_result,
+    result_trophy,
+    split_names,
+)
 from careertracker.domain.countries import CODES, COUNTRIES, country_name
 from careertracker.domain.money import format_money, format_plain_money
 from careertracker.domain.positions import POSITIONS, position_color
@@ -19,6 +25,17 @@ FLAGS_DIR = WEB_DIR / "static" / "flags"
 FLASH_COOKIE = "flash"
 
 templates = Jinja2Templates(directory=WEB_DIR / "templates")
+
+
+STATIC_DIR = WEB_DIR / "static"
+
+
+def asset_url(path: str) -> str:
+    """Adres pliku statycznego z wersją (czas zmiany), żeby po aktualizacji aplikacji
+    przeglądarka nie używała starego CSS/JS z pamięci podręcznej."""
+    file = STATIC_DIR / path
+    version = file.stat().st_mtime_ns if file.exists() else 0
+    return f"/static/{path}?v={version}"
 
 
 def flag_url(code) -> str | None:
@@ -55,6 +72,11 @@ env.filters.update(
     options=_options,
 )
 env.globals.update(
+    asset_url=asset_url,
+    result_trophy=result_trophy,
+    describe_result=describe_result,
+    competition_label=competition_label,
+    split_names=split_names,
     version=__version__,
     POSITIONS=POSITIONS,
     COUNTRY_CODES=CODES,

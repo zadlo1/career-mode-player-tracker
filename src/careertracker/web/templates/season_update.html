@@ -20,7 +20,11 @@
 {% if mode == "start" %}
 <section class="card">
   {% if not table.rows %}
+  {% if squad_size %}
   <p class="muted">W tej karierze nie ma zawodników w kadrze (wszyscy mają status odejścia).</p>
+  {% else %}
+  <p class="muted">W tej karierze nie ma jeszcze zawodników. <a href="/players?career={{ career.id }}">Dodaj ich</a>, a pojawią się tutaj do uzupełnienia wieku, OVR, POT i wartości w nowym sezonie.</p>
+  {% endif %}
   {% else %}
   <p class="muted small">Ostatni sezon tej kariery: {{ table.career_latest or "brak" }}. Wiek, OVR, wartość i pozycja są skopiowane z poprzedniego sezonu (wiek +1), statystyki startują od zera. Zawodnikom, którzy odeszli, ustaw status „Odszedł” albo „Emerytura”, a wypożyczonym „Wypożyczony” (zapisze się wypożyczenie, bez sezonu z wynikami). Odejście z klubem docelowym zapisuje też transfer (z kwotą, jeśli ją podasz).</p>
   {% if table.club_changed %}

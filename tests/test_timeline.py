@@ -66,3 +66,36 @@ def test_trophies_and_result_text():
     assert comp.result_text("continental", None, "qf") == "Ćwierćfinał"
     assert comp.result_text("cup", None, None) == "-"
     assert comp.balance_points(20, 5) == 65
+
+
+def test_playoff_league_champion_is_playoff_winner():
+    # Liga MX: 1. miejsce w tabeli to nie tytuł, tytuł daje wygrana liguilla
+    assert not comp.is_trophy("league", 1, None, playoffs=True)
+    assert not comp.is_trophy("league", 1, "final", playoffs=True)
+    assert comp.is_trophy("league", 5, "winner", playoffs=True)
+    assert (
+        comp.result_text("league", 3, "sf", playoffs=True)
+        == "3. miejsce · play-off: Półfinał"
+    )
+    assert (
+        comp.result_text("league", 7, "winner", playoffs=True)
+        == "7. miejsce · play-off: mistrz"
+    )
+    assert comp.result_text("league", 12, None, playoffs=True) == "12. miejsce"
+
+
+def test_split_names_and_labels():
+    assert comp.split_names(" Apertura, Clausura ,") == ["Apertura", "Clausura"]
+    assert comp.split_names(None) == []
+    result = {
+        "competition_name": "Liga MX",
+        "competition_type": "league",
+        "competition_playoffs": 1,
+        "league_position": 2,
+        "stage": "winner",
+        "phase": "Apertura",
+    }
+    assert comp.competition_label(result) == "Liga MX · Apertura"
+    assert comp.result_trophy(result)
+    assert comp.describe_result(result) == "2. miejsce · play-off: mistrz"
+    assert comp.competition_label(result | {"phase": ""}) == "Liga MX"

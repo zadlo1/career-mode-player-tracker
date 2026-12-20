@@ -17,7 +17,7 @@
     </div>
     <div class="grid3">
       <label>Liga (opcjonalnie)
-        <select name="league_id"><option value="">-</option>{% for lg in leagues %}<option value="{{ lg.id }}"{% if f.league_id == lg.id|string %} selected{% endif %}>{{ lg.name }} ({{ lg.country_name }})</option>{% endfor %}</select>
+        <select name="league_id" class="searchable"><option value="">-</option>{% for lg in leagues %}<option value="{{ lg.id }}"{% if f.league_id == lg.id|string %} selected{% endif %}>{{ lg.name }} ({{ lg.country_name }})</option>{% endfor %}</select>
       </label>
       <label>Od sezonu<input name="from_season" value="{{ f.from_season or '' }}" placeholder="2026/27"></label>
     </div>

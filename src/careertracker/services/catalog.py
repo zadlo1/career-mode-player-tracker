@@ -69,15 +69,25 @@ def parse_competition_form(
     if kind in comp.NATIONAL_TYPES and country_id is None and not errors:
         errors.append("Liga i puchar krajowy muszą mieć państwo.")
     tier = _number(form, "tier", "Poziom ligi", 1, 20, errors)
+    splits = comp.split_names(text(form, "split_names"))
+    if kind == "league" and len(splits) == 1:
+        errors.append(
+            "Turnieje w sezonie: podaj co najmniej dwa (np. Apertura, Clausura)."
+        )
+    if len({name.lower() for name in splits}) != len(splits):
+        errors.append("Turnieje w sezonie muszą mieć różne nazwy.")
     if errors:
         return None, errors
+    is_league = kind == "league"
     return (
         CompetitionData(
             name,
             kind,
             None if kind == "continental" else country_id,
-            tier if kind == "league" else None,
+            tier if is_league else None,
             text(form, "region") or None,
+            ", ".join(splits) if is_league and splits else None,
+            is_league and bool(form.get("has_playoffs")),
         ),
         [],
     )
@@ -146,11 +156,23 @@ def parse_result_form(
             "od tego sezonu (albo wcześniejszego)."
         )
     position = stage = None
+    phase = ""
     if competition_id is not None:
-        if competitions[competition_id]["type"] == "league":
+        competition = competitions[competition_id]
+        phases = comp.split_names(competition.get("split_names"))
+        if phases:
+            phase = text(form, "phase")
+            if phase not in phases:
+                errors.append(f"Wybierz turniej: {', '.join(phases)}.")
+        if competition["type"] == "league":
             position = _number(
                 form, "league_position", "Miejsce w tabeli", 1, 40, errors, True
             )
+            if competition.get("has_playoffs"):
+                # etap fazy play-off; puste = zespół nie awansował do play-off
+                stage = text(form, "stage") or None
+                if stage is not None and stage not in comp.STAGES:
+                    errors.append("Wybierz etap fazy play-off z listy.")
         else:
             stage = text(form, "stage")
             if stage not in comp.STAGES:
@@ -167,7 +189,10 @@ def parse_result_form(
     ]
     if errors:
         return None, errors
-    return ResultData(season, club_id, competition_id, position, stage, *numbers), []
+    return (
+        ResultData(season, club_id, competition_id, position, stage, *numbers, phase),
+        [],
+    )
 
 
 TRANSFER_KINDS = {

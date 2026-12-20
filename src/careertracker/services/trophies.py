@@ -5,7 +5,7 @@ zespół (ta sama kariera i klub) wygrał ligę albo puchar. Liczba meczów nie 
 znaczenia: wystarczy, że był w kadrze.
 """
 
-from careertracker.domain.competitions import is_trophy
+from careertracker.domain.competitions import competition_label, result_trophy
 from careertracker.domain.seasons import season_key
 
 
@@ -13,7 +13,7 @@ def team_trophies(results: list[dict]) -> dict:
     """{(id kariery, sezon, id klubu): [wyniki z trofeum]}."""
     trophies = {}
     for r in results:
-        if is_trophy(r["competition_type"], r["league_position"], r["stage"]):
+        if result_trophy(r):
             key = (r["career_id"], r["season"], r["club_id"])
             trophies.setdefault(key, []).append(r)
     return trophies
@@ -33,14 +33,15 @@ def trophies_by_player(seasons: list[dict], results: list[dict]) -> dict:
 
 
 def cabinet(trophies: list[dict]) -> list[dict]:
-    """Trofea pogrupowane po rozgrywkach: najwięcej zdobytych na górze."""
+    """Trofea pogrupowane po rozgrywkach (i turnieju, np. Apertura i Clausura
+    to osobne tytuły): najwięcej zdobytych na górze."""
     groups = {}
     for r in trophies:
         entry = groups.setdefault(
-            r["competition_id"],
+            (r["competition_id"], r.get("phase") or ""),
             {
                 "competition_id": r["competition_id"],
-                "name": r["competition_name"],
+                "name": competition_label(r),
                 "type": r["competition_type"],
                 "seasons": [],
             },

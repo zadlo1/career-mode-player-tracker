@@ -18,7 +18,8 @@ Aplikacja działa na FastAPI + HTMX. Poprzednia wersja (Streamlit) jest dostępn
 - **słowniki**: państwa (gotowa lista z flagami), rozgrywki (ligi i puchary krajowe,
   w tym kilka pucharów w jednym kraju, oraz rozgrywki kontynentalne) i kluby z logo.
   Klub i liga należą do państwa, a liga klubu jest zapisywana w czasie (awanse i
-  spadki),
+  spadki). Liga może mieć kilka turniejów w sezonie (np. Apertura i Clausura w Liga MX)
+  i mistrza wyłanianego w fazie play-off; każdy turniej to osobny wynik i osobne trofeum,
 - **zawodnicy kariery** (z oznaczeniem wychowanków akademii): sezony (OVR, wartość,
   statystyki, także w podziale na rozgrywki) tylko w klubie kariery,
   szacowany potencjał, wykresy, transfery i wypożyczenia, zdjęcie,

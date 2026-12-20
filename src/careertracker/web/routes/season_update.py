@@ -51,6 +51,7 @@ def _start_context(conn, context: dict) -> dict:
     return context | {
         "table": table,
         "show_potential": show_potential,
+        "squad_size": len(squad),
         "statuses": svc.STATUSES,
         "positions": POSITIONS,
         "clubs": clubs,

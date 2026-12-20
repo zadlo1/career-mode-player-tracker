@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import flag, select, country_select, errors as show_errors %}
+{% from "macros.html" import flag, select, country_select, league_format_fields, errors as show_errors %}
 {% set active = "competitions" %}
 {% block title %}Rozgrywki · Career Mode Tracker{% endblock %}
 
@@ -11,6 +11,7 @@
   <label>Poziom ligi<input name="tier" type="number" min="1" max="20" value="{{ f.tier or '' }}" placeholder="1 = najwyższy"></label>
   <label>Region (kontynentalne)<input name="region" value="{{ f.region or '' }}" placeholder="np. Europa"></label>
 </div>
+{{ league_format_fields(f) }}
 {% endmacro %}
 
 {% block content %}

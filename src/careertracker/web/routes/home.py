@@ -77,11 +77,7 @@ def _dashboard(conn: sqlite3.Connection, career: dict, logos_) -> dict:
     with_current = {s["player_id"] for s in seasons if s["season"] == current}
     missing = [p for p in active if p["id"] not in with_current]
 
-    trophies = [
-        r
-        for r in results
-        if comp.is_trophy(r["competition_type"], r["league_position"], r["stage"])
-    ]
+    trophies = [r for r in results if comp.result_trophy(r)]
     club_id = value_at(stints, current, "club_id") if current else career["club_id"]
     return {
         "career": career,

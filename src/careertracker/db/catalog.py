@@ -68,10 +68,14 @@ class CompetitionData:
     country_id: int | None = None
     tier: int | None = None
     region: str | None = None
+    # turnieje w sezonie oddzielone przecinkami, np. "Apertura, Clausura"
+    split_names: str | None = None
+    has_playoffs: bool = False  # mistrz z fazy play-off zamiast z 1. miejsca
 
 
 COMPETITIONS_QUERY = """
 SELECT l.id, l.name, l.type, l.tier, l.region, l.country_id,
+       l.split_names, l.has_playoffs,
        c.name AS country_name, c.code AS country_code
 FROM competitions l LEFT JOIN countries c ON c.id = l.country_id
 """
@@ -121,9 +125,18 @@ def add_competition(conn: sqlite3.Connection, data: CompetitionData) -> int:
     _check_unique(conn, data)
     return execute(
         conn,
-        "INSERT INTO competitions (name, type, country_id, tier, region) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (data.name, data.type, data.country_id, data.tier, data.region),
+        "INSERT INTO competitions "
+        "(name, type, country_id, tier, region, split_names, has_playoffs) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            data.name,
+            data.type,
+            data.country_id,
+            data.tier,
+            data.region,
+            data.split_names,
+            int(data.has_playoffs),
+        ),
     ).lastrowid
 
 
@@ -134,8 +147,17 @@ def update_competition(
     execute(
         conn,
         "UPDATE competitions SET name = ?, type = ?, country_id = ?, tier = ?, "
-        "region = ? WHERE id = ?",
-        (data.name, data.type, data.country_id, data.tier, data.region, competition_id),
+        "region = ?, split_names = ?, has_playoffs = ? WHERE id = ?",
+        (
+            data.name,
+            data.type,
+            data.country_id,
+            data.tier,
+            data.region,
+            data.split_names,
+            int(data.has_playoffs),
+            competition_id,
+        ),
     )
 
 
@@ -414,6 +436,7 @@ RESULT_FIELDS = (
     "season",
     "club_id",
     "competition_id",
+    "phase",
     "league_position",
     "stage",
     "wins",
@@ -430,19 +453,21 @@ class ResultData:
     club_id: int
     competition_id: int
     league_position: int | None = None
-    stage: str | None = None
+    stage: str | None = None  # etap pucharu albo fazy play-off ligi
     wins: int | None = None
     draws: int | None = None
     losses: int | None = None
     goals_for: int | None = None
     goals_against: int | None = None
+    phase: str = ""  # turniej w lidze z kilkoma turniejami (np. Apertura)
 
 
 RESULTS_QUERY = """
 SELECT t.id, t.career_id, t.season, t.club_id, k.name AS club_name,
        t.competition_id, l.name AS competition_name, l.type AS competition_type,
        l.country_id AS competition_country_id, c.code AS competition_country_code,
-       t.league_position, t.stage, t.wins, t.draws, t.losses,
+       l.has_playoffs AS competition_playoffs, l.split_names AS competition_splits,
+       t.phase, t.league_position, t.stage, t.wins, t.draws, t.losses,
        t.goals_for, t.goals_against
 FROM team_results t
 JOIN clubs k ON k.id = t.club_id
@@ -456,7 +481,9 @@ def list_results(conn: sqlite3.Connection, where: str = "", params=()) -> list[d
     return _rows(
         conn.execute(
             sql + " ORDER BY t.season, CASE l.type WHEN 'league' THEN 0 "
-            "WHEN 'cup' THEN 1 WHEN 'continental' THEN 2 ELSE 3 END, l.name",
+            "WHEN 'cup' THEN 1 WHEN 'continental' THEN 2 ELSE 3 END, l.name, "
+            # turnieje w kolejności z ustawień ligi (Apertura przed Clausurą)
+            "instr(COALESCE(l.split_names, ''), t.phase)",
             params,
         )
     )
@@ -468,14 +495,17 @@ def get_result(conn: sqlite3.Connection, result_id: int) -> dict | None:
 
 
 def save_result(conn: sqlite3.Connection, career_id: int, data: ResultData) -> int:
-    """Dodaje wynik albo nadpisuje wynik tej kariery w tych rozgrywkach i sezonie."""
+    """Dodaje wynik albo nadpisuje wynik tej kariery w tych rozgrywkach, sezonie
+    i turnieju."""
     values = [getattr(data, f) for f in RESULT_FIELDS]
-    updates = ", ".join(f"{f} = excluded.{f}" for f in RESULT_FIELDS[1:])
+    keys = ("season", "competition_id", "phase")
+    updates = ", ".join(f"{f} = excluded.{f}" for f in RESULT_FIELDS if f not in keys)
     return execute(
         conn,
         f"INSERT INTO team_results (career_id, {', '.join(RESULT_FIELDS)}) "
         f"VALUES (?, {', '.join('?' * len(RESULT_FIELDS))}) "
-        f"ON CONFLICT (career_id, season, competition_id) DO UPDATE SET {updates}",
+        "ON CONFLICT (career_id, season, competition_id, phase) "
+        f"DO UPDATE SET {updates}",
         [career_id, *values],
     ).lastrowid
 

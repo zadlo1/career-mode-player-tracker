@@ -63,7 +63,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
         <td class="num">{{ pos(s.position) }}</td>
         <td class="num">{{ s.age if s.age is not none else "-" }}</td>
         <td class="num">{{ ovr(s.ovr) }}</td>
-        <td class="num">{% if s.potential is not none %}<span class="pot game">{{ ovr(s.potential, "Potencjał z gry") }}</span><div class="sub share">z gry</div>{% else %}{{ pot_cell(s.estimate) }}{% endif %}</td>
+        <td class="num">{% if s.potential is not none %}<span class="pot game">{{ ovr(s.potential, "Potencjał z gry") }}</span>{% else %}{{ pot_cell(s.estimate) }}{% endif %}</td>
         <td>{{ s.value_eur | money }}</td>
         <td class="num">{{ s.matches }}</td>
         <td class="num">{{ s.goals }}</td>
@@ -90,7 +90,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
   </div>
   {% if seasons | selectattr("potential", "none") | list %}
   <p class="muted small">
-    {% if seasons | rejectattr("potential", "none") | list %}Sezony z dopiskiem „z gry” mają potencjał wpisany z gry (FC 27+). W pozostałych POT to szacunek aplikacji. {% endif %}
+    {% if seasons | rejectattr("potential", "none") | list %}Część sezonów ma potencjał wpisany z gry. W sezonach bez wpisanego POT jest szacunek aplikacji (najedź na POT, żeby to sprawdzić). {% endif %}
     {% if model.mature_players %}
     Szacunek łączy wzór z gry z historią Twojej bazy: {{ model.mature_players }} zawodników, którzy skończyli rozwój (wiek {{ model.mature_age }}+), i {{ model.samples }} ich sezonów.
     Najedź na POT, żeby zobaczyć szczegóły.

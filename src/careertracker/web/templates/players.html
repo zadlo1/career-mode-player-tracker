@@ -14,8 +14,10 @@
 <details class="card"{% if add_errors %} open{% endif %}>
   <summary>Dodaj zawodnika</summary>
   {{ errors(add_errors) }}
-  <form method="post" action="/players" class="form">
-    {{ player_fields(add_form or {"career_id": filters.career_id or (careers[0].id if careers | length == 1 else none)}, career_options, countries, clubs) }}
+  {% set default_career = filters.career_id if filters.career_id in career_clubs else careers[0].id %}
+  {% set default_origin = career_clubs[default_career] %}
+  <form method="post" action="/players" class="form" data-career-clubs="{{ career_clubs | tojson | forceescape }}" data-origin-default="{{ default_origin if default_origin is not none else '' }}">
+    {{ player_fields(add_form or {"career_id": default_career, "origin_club_id": default_origin}, career_options, countries, clubs) }}
     <button class="btn" type="submit">Dodaj zawodnika</button>
   </form>
 </details>
