@@ -90,10 +90,13 @@
     sortBy(tbody, th.cellIndex, kind, direction);
   }
 
-  // ---------- wyszukiwanie w długich listach wyboru (select.searchable) ----------
+  // ---------- jedno pole z podpowiedziami dla długich list (select.searchable) ----------
   //
-  // Nad listą pojawia się pole "Szukaj…": wpisany tekst filtruje pozycje (bez
-  // względu na wielkość liter i polskie znaki) i od razu wybiera pierwszą pasującą.
+  // Zamiast listy wyboru pokazujemy pole tekstowe: wpisany tekst filtruje pozycje
+  // (bez względu na wielkość liter i polskie znaki), a wybór kliknięciem albo
+  // strzałkami i Enterem ustawia ukrytą listę wyboru, którą wysyła formularz.
+
+  const MAX_SUGGESTIONS = 100;
 
   function normalize(text) {
     return text
@@ -103,45 +106,183 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
-  function filterSelect(select, query) {
-    const wanted = normalize(query.trim());
-    let first = null;
-    Array.from(select.options).forEach((option) => {
-      if (!option.value) {
-        option.hidden = false; // "Wybierz…" / "Brak" zostaje zawsze
-        return;
-      }
-      const match = !wanted || normalize(option.textContent).includes(wanted);
-      option.hidden = !match;
-      if (match && first === null) first = option;
-    });
-    select.querySelectorAll("optgroup").forEach((group) => {
-      group.hidden = Array.from(group.children).every((option) => option.hidden);
-    });
-    const current = select.selectedOptions[0];
-    if (wanted && first && (!current || current.hidden || !current.value)) {
-      select.value = first.value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+  function optionLabel(option) {
+    return option.textContent.trim();
   }
 
   function enhanceSelect(select) {
-    if (select.dataset.searchReady) return;
-    select.dataset.searchReady = "1";
+    if (select.dataset.comboReady) return;
+    select.dataset.comboReady = "1";
+
+    const wrap = document.createElement("div");
+    wrap.className = "combo";
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.classList.add("combo-native");
+    select.tabIndex = -1;
+
+    const placeholder = Array.from(select.options).find((o) => !o.value);
     const input = document.createElement("input");
-    input.type = "search";
-    input.className = "select-search";
-    input.placeholder = "Szukaj…";
+    input.type = "text";
+    input.className = "combo-input";
     input.autocomplete = "off";
-    input.setAttribute("aria-label", "Szukaj na liście");
-    input.addEventListener("input", () => filterSelect(select, input.value));
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") event.preventDefault(); // nie wysyłaj formularza
+    input.spellcheck = false;
+    input.placeholder = "Wpisz, żeby wyszukać…";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-autocomplete", "list");
+    wrap.appendChild(input);
+
+    const list = document.createElement("ul");
+    list.className = "combo-list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    document.body.appendChild(list); // nad stroną, żeby tabele go nie ucinały
+
+    let items = [];
+    let active = -1;
+
+    function sync() {
+      const option = select.selectedOptions[0];
+      input.value = option && option.value ? optionLabel(option) : "";
+    }
+
+    function place() {
+      const rect = input.getBoundingClientRect();
+      list.style.left = `${rect.left}px`;
+      list.style.top = `${rect.bottom + 4}px`;
+      list.style.minWidth = `${Math.max(rect.width, 220)}px`;
+    }
+
+    function highlight() {
+      items.forEach((li, i) => li.classList.toggle("active", i === active));
+      if (items[active]) items[active].scrollIntoView({ block: "nearest" });
+    }
+
+    function render(query) {
+      const wanted = normalize(query.trim());
+      list.innerHTML = "";
+      items = [];
+      let group = null;
+      if (placeholder && !select.required && !wanted) {
+        const li = document.createElement("li");
+        li.className = "combo-option combo-empty-choice";
+        li.textContent = optionLabel(placeholder);
+        li.dataset.value = "";
+        list.appendChild(li);
+        items.push(li);
+      }
+      for (const option of select.options) {
+        if (!option.value || option.disabled) continue;
+        if (wanted && !normalize(optionLabel(option)).includes(wanted)) continue;
+        const parent = option.parentElement;
+        const label = parent.tagName === "OPTGROUP" ? parent.label : null;
+        if (label && label !== group) {
+          const header = document.createElement("li");
+          header.className = "combo-group";
+          header.textContent = label;
+          list.appendChild(header);
+          group = label;
+        }
+        const li = document.createElement("li");
+        li.className = "combo-option";
+        li.setAttribute("role", "option");
+        li.textContent = optionLabel(option);
+        li.dataset.value = option.value;
+        list.appendChild(li);
+        items.push(li);
+        if (items.length >= MAX_SUGGESTIONS) break;
+      }
+      if (!items.length) {
+        const li = document.createElement("li");
+        li.className = "combo-none";
+        li.textContent = "Brak wyników";
+        list.appendChild(li);
+      }
+      const current = items.findIndex((li) => li.dataset.value === select.value);
+      active = wanted ? (items.length ? 0 : -1) : current;
+      place();
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      highlight();
+    }
+
+    function close() {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    function choose(value) {
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      sync();
+      close();
+    }
+
+    list.addEventListener("mousedown", (event) => {
+      const li = event.target.closest(".combo-option");
+      event.preventDefault(); // nie zabieraj fokusu z pola
+      if (li) choose(li.dataset.value);
     });
-    select.parentNode.insertBefore(input, select);
+    input.addEventListener("focus", () => {
+      input.select();
+      render("");
+    });
+    input.addEventListener("click", () => {
+      if (list.hidden) render("");
+    });
+    input.addEventListener("input", () => render(input.value));
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (list.hidden) return render("");
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        active = Math.max(0, Math.min(items.length - 1, active + step));
+        highlight();
+      } else if (event.key === "Enter") {
+        if (!list.hidden) {
+          event.preventDefault(); // Enter wybiera, a nie wysyła formularza
+          if (items[active]) choose(items[active].dataset.value);
+        }
+      } else if (event.key === "Escape") {
+        close();
+        sync();
+      } else if (event.key === "Tab" && !list.hidden && input.value && items[active]) {
+        choose(items[active].dataset.value);
+      }
+    });
+    input.addEventListener("blur", () => {
+      const typed = normalize(input.value.trim());
+      if (!typed && !select.required) {
+        if (select.value) choose("");
+      } else if (typed) {
+        const exact = Array.from(select.options).find(
+          (o) => o.value && normalize(optionLabel(o)) === typed
+        );
+        if (exact && exact.value !== select.value) choose(exact.value);
+      }
+      close();
+      sync();
+    });
+    select.addEventListener("change", sync);
+    window.addEventListener("resize", () => !list.hidden && place());
+    document.addEventListener(
+      "scroll",
+      (event) => {
+        if (!list.hidden && event.target !== list) place();
+      },
+      true
+    );
+    // błąd "pole wymagane" na ukrytej liście: pokaż go przy polu tekstowym
+    select.addEventListener("invalid", () => {
+      input.classList.add("combo-invalid");
+      input.focus();
+    });
+    select.addEventListener("change", () => input.classList.remove("combo-invalid"));
+    sync();
   }
 
-  // ---------- klub kariery jako domyślny klub pochodzenia ----------
+  // ---------- klub kariery jako domyślny klub początkowy ----------
 
   function careerDefaults(form) {
     try {
@@ -164,6 +305,7 @@
       const next = String(clubs[career.value] ?? "");
       origin.value = next;
       form.dataset.originDefault = next;
+      origin.dispatchEvent(new Event("change", { bubbles: true })); // odśwież pole
     }
   });
 
@@ -229,7 +371,16 @@
       toggle(th);
     }
   });
-  document.addEventListener("DOMContentLoaded", () => prepare(document));
+  document.addEventListener("DOMContentLoaded", () => {
+    prepare(document);
+    // po odrzuconym formularzu przewiń do komunikatu z powodem
+    const error = document.querySelector(".errors");
+    if (error) {
+      const details = error.closest("details");
+      if (details) details.open = true;
+      error.scrollIntoView({ block: "center" });
+    }
+  });
   // Tabela zawodników jest podmieniana przez HTMX po zmianie filtrów.
   document.addEventListener("htmx:afterSwap", (event) => prepare(event.target));
 })();

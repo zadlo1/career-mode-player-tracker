@@ -32,8 +32,10 @@ def _check_size(data: bytes) -> None:
         raise ValueError("Plik jest za duży (maksymalnie 2 MB).")
 
 
-class ClubLogos:
-    """Loga zapisane jako ``<id klubu>.png`` albo ``<id klubu>.svg``."""
+class Logos:
+    """Loga zapisane jako ``<id>.png`` albo ``<id>.svg`` (kluby, rozgrywki)."""
+
+    url_prefix = "/media/logos"
 
     def __init__(self, directory: Path):
         self.directory = Path(directory)
@@ -77,7 +79,15 @@ class ClubLogos:
         path = self.find(club_id)
         if path is None:
             return None
-        return f"/media/clubs/{int(club_id)}?v={path.stat().st_mtime_ns}"
+        return f"{self.url_prefix}/{int(club_id)}?v={path.stat().st_mtime_ns}"
+
+
+class ClubLogos(Logos):
+    url_prefix = "/media/clubs"
+
+
+class CompetitionLogos(Logos):
+    url_prefix = "/media/competitions"
 
 
 class PlayerPhotos:

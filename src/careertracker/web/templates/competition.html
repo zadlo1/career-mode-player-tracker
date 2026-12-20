@@ -5,7 +5,11 @@
 
 {% block content %}
 <p><a href="/competitions" class="back">← Rozgrywki</a></p>
-<h1>{{ competition.name }}</h1>
+{% set comp_logo = competition_logo_url(competition.id) %}
+<div class="comp-head">
+  {% if comp_logo %}<img class="club-hero-logo" src="{{ comp_logo }}" alt="">{% endif %}
+  <h1>{{ competition.name }}</h1>
+</div>
 <p class="muted">{{ types[competition.type] }}{% if competition.country_name %} · {{ flag(competition.country_code) }}<a class="plain" href="/countries/{{ competition.country_id }}">{{ competition.country_name }}</a>{% endif %}{% if competition.region %} · {{ competition.region }}{% endif %}{% if competition.tier %} · poziom {{ competition.tier }}{% endif %}{% if competition.split_names %} · turnieje: {{ competition.split_names }}{% endif %}{% if competition.has_playoffs %} · mistrz z fazy play-off{% endif %}</p>
 
 {% if competition.type == "league" %}
@@ -47,6 +51,16 @@
   </table></div>
   {% else %}<p class="muted">Brak wyników. Zapisujesz je na stronie kariery.</p>{% endif %}
 </section>
+
+<details class="card"{% if logo_errors %} open{% endif %}>
+  <summary>Logo</summary>
+  {{ show_errors(logo_errors) }}
+  <form method="post" action="/competitions/{{ competition.id }}/logo" enctype="multipart/form-data" class="inline-form">
+    <label>Plik (PNG, JPG, WebP lub SVG, do 2 MB)<input type="file" name="logo" accept=".png,.jpg,.jpeg,.webp,.svg" required></label>
+    <button class="btn" type="submit">Zapisz logo</button>
+  </form>
+  {% if comp_logo %}<form method="post" action="/competitions/{{ competition.id }}/logo/delete" class="inline-form"><button class="btn btn-ghost" type="submit">Usuń logo</button></form>{% endif %}
+</details>
 
 <details class="card"{% if errors or delete_errors %} open{% endif %}>
   <summary>Edytuj lub usuń</summary>

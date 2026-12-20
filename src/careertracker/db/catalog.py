@@ -3,6 +3,8 @@
 import sqlite3
 from dataclasses import dataclass
 
+from careertracker.domain.seasons import season_key
+
 
 class InUseError(ValueError):
     """Rekordu nie można usunąć, bo inne dane się do niego odwołują."""
@@ -515,3 +517,15 @@ def delete_result(conn: sqlite3.Connection, career_id: int, result_id: int) -> N
         "DELETE FROM team_results WHERE id = ? AND career_id = ?",
         (result_id, career_id),
     )
+
+
+def latest_season(conn: sqlite3.Connection) -> str | None:
+    """Najnowszy sezon zapisany w bazie (sezony zawodników, wyniki, kluby kariery)."""
+    labels = [
+        row[0]
+        for row in conn.execute(
+            "SELECT season FROM seasons UNION SELECT season FROM team_results "
+            "UNION SELECT from_season FROM career_clubs"
+        )
+    ]
+    return max(labels, key=season_key) if labels else None

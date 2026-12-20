@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import flag, ovr, pos, country_select, errors as show_errors, wdl, goals %}
+{% from "macros.html" import flag, ovr, pos, country_select, errors as show_errors, wdl, goals, comp_mark %}
 {% set active = "clubs" %}
 {% block title %}{{ club.name }} · Career Mode Tracker{% endblock %}
 
@@ -28,7 +28,7 @@
     <div class="club-tile">
       <span class="club-tile-label">Zawodnicy</span>
       <span class="club-tile-value">{{ origin_players | length }}</span>
-      <span class="muted small">z tego klubu</span>
+      <span class="muted small">z tym klubem początkowym</span>
     </div>
     <div class="club-tile">
       <span class="club-tile-label">Kariery</span>
@@ -43,7 +43,7 @@
   <div class="club-main">
     <section class="card">
       <div class="section-head">
-        <h2>Zawodnicy z tego klubu</h2>
+        <h2>Zawodnicy, dla których to klub początkowy</h2>
         {% if origin_players %}<span class="muted small">kliknij nagłówek, żeby posortować</span>{% endif %}
       </div>
       {% if origin_players %}
@@ -78,7 +78,7 @@
       </table></div>
       {% if origin_players | selectattr("is_academy") | list %}<p class="hint"><span class="academy-dot">W</span> wychowanek akademii</p>{% endif %}
       {% else %}
-      <p class="muted">Żaden zawodnik w bazie nie ma tego klubu jako klubu pochodzenia.</p>
+      <p class="muted">Żaden zawodnik w bazie nie ma tego klubu jako klubu początkowego.</p>
       {% endif %}
     </section>
 
@@ -92,7 +92,7 @@
         <tr class="group-row"><td colspan="4"><a class="plain" href="/careers/{{ rows[0].career_id }}#season-{{ season }}">{{ season }}</a></td></tr>
         {% for r in rows %}
         <tr>
-          <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a></td>
+          <td class="name">{{ comp_mark(competition_logo_url(r.competition_id), r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a></td>
           <td>{% if r in trophies %}<strong>🏆 {{ describe_result(r) }}</strong>{% else %}{{ describe_result(r) }}{% endif %}</td>
           <td class="num">{{ wdl(r) }}</td><td class="num">{{ goals(r) }}</td>
         </tr>

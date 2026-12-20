@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import flag, club as club_link, select, wdl, goals %}
+{% from "macros.html" import flag, club as club_link, select, wdl, goals, comp_mark %}
 {% set active = "home" %}
 
 {% macro leaders(title, items, key, unit) %}
@@ -82,7 +82,7 @@
       <tbody>
       {% for r in season_results %}
       <tr>
-        <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a></td>
+        <td class="name">{{ comp_mark(competition_logo_url(r.competition_id), r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a></td>
         <td>{% if result_trophy(r) %}🏆 {% endif %}{{ describe_result(r) }}</td>
         <td class="num">{{ wdl(r) }}</td><td class="num">{{ goals(r) }}</td>
       </tr>

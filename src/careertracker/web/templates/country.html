@@ -12,7 +12,7 @@
     <h2>Rozgrywki</h2>
     {% if competitions %}
     <ul class="link-list">
-      {% for c in competitions %}<li><a href="/competitions/{{ c.id }}">{{ c.name }}</a> <span class="muted small">{{ types[c.type] }}{% if c.tier %}, poziom {{ c.tier }}{% endif %}</span></li>{% endfor %}
+      {% for c in competitions %}<li>{% set lu = competition_logo_url(c.id) %}{% if lu %}<img class="logo comp-logo" src="{{ lu }}" alt="">{% endif %}<a href="/competitions/{{ c.id }}">{{ c.name }}</a> <span class="muted small">{{ types[c.type] }}{% if c.tier %}, poziom {{ c.tier }}{% endif %}</span></li>{% endfor %}
     </ul>
     {% else %}<p class="muted">Brak. <a href="/competitions">Dodaj ligę lub puchar</a>.</p>{% endif %}
   </section>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import flag, club, select, country_select, club_select, competition_select, errors as show_errors, wdl, goals %}
+{% from "macros.html" import flag, club, select, country_select, club_select, competition_select, errors as show_errors, wdl, goals, comp_mark %}
 {% set active = "careers" %}
 {% block title %}{{ career.manager_name }} · FC {{ career.game }} · Career Mode Tracker{% endblock %}
 
@@ -21,7 +21,7 @@
   <h2>Gablota trofeów</h2>
   <div class="trophies">
     {% for t in cabinet %}
-    <div class="trophy"><span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong>{{ t.name }}</strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
+    <div class="trophy">{% set lu = competition_logo_url(t.competition_id) %}{% if lu %}<img class="trophy-logo" src="{{ lu }}" alt="">{% endif %}<span class="trophy-count">🏆 × {{ t.seasons | length }}</span><strong>{{ t.name }}</strong><span class="muted small">{{ t.seasons | join(", ") }}</span></div>
     {% endfor %}
   </div>
 </section>
@@ -75,7 +75,7 @@
     <tbody>
     {% for r in b.results %}
     <tr>
-      <td class="name">{{ flag(r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a>{% if r.club_id != b.club_id %} <span class="muted small">({{ r.club_name }})</span>{% endif %}</td>
+      <td class="name">{{ comp_mark(competition_logo_url(r.competition_id), r.competition_country_code) }}<a class="plain" href="/competitions/{{ r.competition_id }}">{{ competition_label(r) }}</a>{% if r.club_id != b.club_id %} <span class="muted small">({{ r.club_name }})</span>{% endif %}</td>
       <td>{% if r in b.trophies %}<strong>🏆 {{ describe_result(r) }}</strong>{% else %}{{ describe_result(r) }}{% endif %}</td>
       <td class="num">{{ wdl(r) }}</td>
       <td class="num">{{ goals(r) }}</td>

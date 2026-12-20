@@ -12,6 +12,10 @@
 {% set url = code | flag_url %}{% if url %}<img class="flag" src="{{ url }}" alt="">{% endif %}
 {%- endmacro %}
 
+{% macro comp_mark(logo_url, code) -%}
+{% if logo_url %}<img class="logo comp-logo" src="{{ logo_url }}" alt="">{% else %}{{ flag(code) }}{% endif %}
+{%- endmacro %}
+
 {% macro country(id, name, code, link=True) -%}
 {% if name %}{{ flag(code) }}{% if link %}<a class="plain" href="/countries/{{ id }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% endif %}
 {%- endmacro %}
@@ -86,7 +90,7 @@
   <label>Kariera{{ select("career_id", career_options, f.career_id, placeholder="Wybierz karierę", required=True) }}</label>
   <label>Pozycja{% if f.id is defined %} początkowa{% endif %}{{ select("position", POSITIONS | zip_self, f.position or "GK", required=True) }}</label>
   <label>Narodowość{{ country_select("nationality_id", countries, f.nationality_id, "Wybierz kraj") }}</label>
-  <label>Klub, z którego przyszedł (opcjonalnie){{ club_select("origin_club_id", clubs, f.origin_club_id, "Brak / wychowanek") }}</label>
+  <label title="Pierwszy klub zawodnika, nie ostatni przed przyjściem do Ciebie (ten zapisz w transferach)">Klub początkowy (opcjonalnie){{ club_select("origin_club_id", clubs, f.origin_club_id, "Brak") }}</label>
 </div>
 <label class="check"><input type="checkbox" name="is_academy" value="1"{% if f.is_academy %} checked{% endif %}> Wychowanek (z akademii prowadzonego klubu)</label>
 <label class="check"><input type="checkbox" name="is_generated" value="1"{% if f.is_generated %} checked{% endif %}> Zawodnik wygenerowany przez grę (nie istnieje naprawdę)</label>

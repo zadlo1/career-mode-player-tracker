@@ -1,5 +1,6 @@
 import io
 import re
+import zipfile
 
 import pytest
 from PIL import Image
@@ -281,7 +282,7 @@ def test_player_page_shows_career_club_and_league(client, setup):
     client.post(f"{url}/seasons", data=season_form("2027/28", 19, 68, "2 500 000"))
     page = client.get(url).text
     assert "Lech Poznań" in page and "Ekstraklasa" in page
-    assert "przyszedł z" in page and "Wisła Kraków" in page
+    assert "klub początkowy:" in page and "Wisła Kraków" in page
     assert page.count('class="chart"') == 2
     assert "Szacowany potencjał" in page
 
@@ -794,3 +795,54 @@ def test_liga_mx_apertura_and_clausura(client, setup):
         data={"season": "2026/27", "competition_id": mx, "league_position": "3"},
     )
     assert missing_phase.status_code == 422
+
+
+def test_competition_logo(client, setup, settings):
+    url = f"/competitions/{setup['ekstraklasa']}"
+    response = client.post(f"{url}/logo", files={"logo": ("e.png", png(), "image/png")})
+    assert "Zapisano logo: Ekstraklasa" in flash(response)
+    page = client.get(url).text
+    logo = re.search(r'src="(/media/competitions/\d+\?v=\d+)"', page).group(1)
+    assert client.get(logo).headers["content-type"] == "image/png"
+    assert logo.split("?")[0] in client.get("/competitions").text
+    # logo przy wynikach i w gablocie trofeów kariery
+    career = f"/careers/{setup['career']}"
+    client.post(
+        f"{career}/results",
+        data={
+            "season": "2026/27",
+            "competition_id": setup["ekstraklasa"],
+            "league_position": "1",
+        },
+    )
+    career_page = client.get(career).text
+    assert (
+        'class="trophy-logo"' in career_page and 'class="logo comp-logo"' in career_page
+    )
+    # kopia zapasowa zawiera loga rozgrywek
+    full = client.get("/backup/full.zip").content
+    names = zipfile.ZipFile(io.BytesIO(full)).namelist()
+    assert f"images/competitions/{setup['ekstraklasa']}.png" in names
+    bad = client.post(f"{url}/logo", files={"logo": ("e.gif", b"x", "image/gif")})
+    assert bad.status_code == 422
+    client.post(f"{url}/logo/delete")
+    assert "/media/competitions/" not in client.get(url).text
+    assert client.get(logo).status_code == 404
+
+
+def test_add_club_form_prefills_current_season(client, setup):
+    client.post(f"{setup['player_url']}/seasons", data=season_form("2027/28", 19, 64))
+    page = client.get("/clubs").text
+    assert 'name="from_season" value="2027/28"' in page
+    assert "combo-input" in client.get("/static/app.js").text
+    assert "select-search" not in client.get("/static/app.css").text
+
+
+def test_origin_is_called_initial_club(client, setup):
+    client.post(
+        f"{setup['player_url']}/seasons", data=season_form("2026/27", 18, 62, goals=5)
+    )
+    listing = client.get("/players").text
+    assert "Klub początkowy" in listing and "Skąd przyszedł" not in listing
+    assert "Klub początkowy (opcjonalnie)" in listing
+    assert "Klub początkowy" in client.get("/rankings").text

@@ -52,3 +52,13 @@ def test_photos(tmp_path):
     with pytest.raises(ValueError, match="formaty"):
         photos.save(7, png(), "me.svg")
     assert photos.delete(7) and not photos.delete(7)
+
+
+def test_competition_logos_use_own_folder_and_url(tmp_path):
+    from careertracker.services.images import CompetitionLogos
+
+    logos = CompetitionLogos(tmp_path / "competitions")
+    logos.save(3, png(), "liga.png")
+    assert logos.url(3).startswith("/media/competitions/3?v=")
+    assert ClubLogos(tmp_path / "clubs").url(3) is None  # osobne katalogi
+    assert logos.delete(3) and logos.url(3) is None

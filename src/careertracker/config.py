@@ -25,6 +25,10 @@ class Settings:
         return self.data_dir / "images" / "clubs"
 
     @property
+    def competition_logos_dir(self) -> Path:
+        return self.data_dir / "images" / "competitions"
+
+    @property
     def player_photos_dir(self) -> Path:
         return self.data_dir / "images" / "players"
 
