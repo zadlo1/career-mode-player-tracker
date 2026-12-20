@@ -62,3 +62,33 @@ def test_record_departure_skips_duplicates_and_same_club(db, world):
         assert svc.career_club_at(conn, world["career"], "2030/31") == world["lech"]
         assert svc.career_club_at(conn, world["career"], "2020/21") is None
         assert cat.get_career(conn, world["career"])["club_id"] == world["lech"]
+
+
+def test_away_rows_and_timeline():
+    transfers = [
+        {"season": "2025/26", "kind": "transfer", "from_club_id": 9, "to_club_id": 1},
+        {"season": "2027/28", "kind": "loan", "from_club_id": 1, "to_club_id": 2},
+        {
+            "season": "2028/29",
+            "kind": "loan_return",
+            "from_club_id": 2,
+            "to_club_id": 1,
+        },
+        {"season": "2029/30", "kind": "transfer", "from_club_id": 1, "to_club_id": 3},
+        {"season": "2024/25", "kind": "transfer", "from_club_id": 8, "to_club_id": 9},
+    ]
+    away = svc.away_rows(transfers, lambda season: 1)  # klub kariery: 1
+    assert [(t["season"], t["to_club_id"]) for t in away] == [
+        ("2027/28", 2),  # wypożyczenie
+        ("2029/30", 3),  # sprzedaż
+        ("2024/25", 9),  # przejście między innymi klubami przed przyjściem
+    ]
+    seasons = [{"season": "2026/27"}, {"season": "2029/30"}]
+    timeline = svc.season_timeline(seasons, away)
+    assert [(r["season"], r["row_kind"]) for r in timeline] == [
+        ("2024/25", "away"),
+        ("2026/27", "season"),
+        ("2027/28", "away"),
+        ("2029/30", "season"),  # najpierw sezon u nas, potem sprzedaż
+        ("2029/30", "away"),
+    ]

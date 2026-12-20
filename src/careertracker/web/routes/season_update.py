@@ -12,7 +12,6 @@ from careertracker.domain.positions import POSITIONS
 from careertracker.services import competition_stats as cstats
 from careertracker.services import season_update as svc
 from careertracker.services.catalog import career_label
-from careertracker.services.transfers import record_departure
 from careertracker.web.deps import Conn, form_data
 from careertracker.web.templating import redirect, render
 
@@ -107,42 +106,25 @@ async def save_start(request: Request, conn: Conn):
     if context["career"] is None:
         return redirect("/season-update")
     context = _start_context(conn, context)
-    clubs = {c["id"] for c in context["clubs"]}
-    new_seasons, status_updates, errors = svc.process_start_form(
-        form, context["table"], clubs
-    )
+    new_seasons, status_updates, errors = svc.process_start_form(form, context["table"])
     if errors:
         context |= {"errors": errors, "form": form}
         return render(request, "season_update.html", context, status_code=422)
 
     career = context["career"]
-    stints = cat.career_clubs(conn, career["id"])
-    label = form["label"].strip()
-    club_id = value_at(stints, label, "club_id")
     for pid, label, position, age, ovr, value, potential in new_seasons:
         data = repo.SeasonData(label, position, age, ovr, value, potential=potential)
         repo.add_season(conn, pid, data)
-    for pid, status, left_to, left_season, fee in status_updates:
-        if status == svc.STATUS_LOAN:
-            transfer = repo.TransferData(left_season, "loan", club_id, left_to)
-            repo.add_transfer(conn, pid, transfer)
-            continue
+    for pid, status, left_to, left_season in status_updates:
         repo.set_player_status(conn, pid, status, left_to, left_season)
-        if status == svc.STATUS_LEFT:
-            last = context["table"].last_by_player.get(pid)
-            from_club = value_at(stints, last, "club_id") if last else club_id
-            record_departure(conn, pid, left_season, from_club, left_to, fee)
 
     parts = []
     if new_seasons:
         parts.append(
             f"nowy sezon {form['label'].strip()} dla {len(new_seasons)} zawodników"
         )
-    loans = sum(1 for u in status_updates if u[1] == svc.STATUS_LOAN)
-    if loans:
-        parts.append(f"wypożyczenia: {loans}")
-    if len(status_updates) > loans:
-        parts.append(f"odejścia: {len(status_updates) - loans}")
+    if status_updates:
+        parts.append(f"odejścia: {len(status_updates)}")
     return redirect(
         _career_url(career["id"], "start"), "Zapisano: " + ", ".join(parts) + "."
     )

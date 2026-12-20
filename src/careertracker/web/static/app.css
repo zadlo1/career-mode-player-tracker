@@ -387,6 +387,8 @@ details > summary.small { cursor: pointer; margin-top: 12px; color: var(--muted)
 .leaders ol { margin: 0; padding-left: 20px; }
 .leaders li { padding: 3px 0; }
 .breakdown-row td { padding-top: 0; border-top: 0; }
+.away-row td { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--hover) 8px 16px); }
+.away-row td.name { color: var(--muted); }
 .table tbody tr.breakdown-row:hover td { background: transparent; }
 .subhead { margin: 20px 0 6px; font-size: 15px; }
 .breakdown-fields { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }

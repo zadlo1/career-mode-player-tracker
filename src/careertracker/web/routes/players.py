@@ -25,8 +25,10 @@ from careertracker.services.potential import (
 )
 from careertracker.services.transfers import (
     apply_transfer,
+    away_rows,
     career_club_at,
     record_departure,
+    season_timeline,
 )
 from careertracker.services.trophies import cabinet, trophies_by_player
 from careertracker.web.charts import ovr_chart, value_chart
@@ -172,6 +174,7 @@ def _player_context(
     edit_season_id: int | None = None,
 ) -> dict:
     seasons = repo.player_seasons(conn, player["id"])
+    transfers = repo.player_transfers(conn, player["id"])
     leagues = {lg["id"]: lg for lg in cat.list_leagues(conn)}
     clubs = {c["id"]: c for c in cat.list_clubs(conn)}
     league_index = LeagueIndex(cat.all_club_leagues(conn))
@@ -231,7 +234,14 @@ def _player_context(
         "status_text": svc.status_text(player),
         "season_positions": svc.season_position_options(player["position"]),
         "suggestion": svc.suggest_next_season(seasons, player["position"]),
-        "transfers": repo.player_transfers(conn, player["id"]),
+        "transfers": transfers,
+        "rows": season_timeline(
+            seasons,
+            away_rows(
+                transfers,
+                lambda label: club_index.club_of(player["career_id"], label),
+            ),
+        ),
         "transfer_kinds": TRANSFER_KINDS,
         "career": cat.get_career(conn, player["career_id"]),
         "edit_season": edit_season,
