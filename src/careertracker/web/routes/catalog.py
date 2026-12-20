@@ -242,6 +242,7 @@ def _clubs_context(conn: sqlite3.Connection, logos_) -> dict:
         "countries": svc.sort_countries(cat.list_countries(conn)),
         "leagues": list(leagues.values()),
         "logo_url": logos_.url,
+        "current_season": cat.latest_season(conn),
     }
 
 

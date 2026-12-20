@@ -142,7 +142,31 @@ input, select {
   font-size: 14px;
 }
 input[type="checkbox"] { width: auto; }
-.select-search { padding: 5px 10px; font-size: 13px; border-style: dashed; }
+/* pole z podpowiedziami (combobox) */
+.combo { position: relative; }
+.combo::after {
+  content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none; font-size: 12px;
+}
+.combo-input { padding-right: 26px; }
+.combo-input.combo-invalid { outline: 2px solid var(--danger); }
+.combo-native {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 1px;
+  opacity: 0; pointer-events: none; border: 0; padding: 0;
+}
+.combo-list {
+  position: fixed; z-index: 50; max-height: 280px; overflow-y: auto; margin: 0; padding: 4px;
+  list-style: none; background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); font-size: 14px;
+}
+.combo-option { padding: 6px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.combo-option:hover, .combo-option.active { background: var(--hover); }
+.combo-empty-choice { color: var(--muted); }
+.combo-group {
+  padding: 8px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted);
+}
+.combo-none { padding: 8px 10px; color: var(--muted); }
 input[type="file"] { padding: 5px; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 

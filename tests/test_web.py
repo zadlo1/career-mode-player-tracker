@@ -828,3 +828,11 @@ def test_competition_logo(client, setup, settings):
     client.post(f"{url}/logo/delete")
     assert "/media/competitions/" not in client.get(url).text
     assert client.get(logo).status_code == 404
+
+
+def test_add_club_form_prefills_current_season(client, setup):
+    client.post(f"{setup['player_url']}/seasons", data=season_form("2027/28", 19, 64))
+    page = client.get("/clubs").text
+    assert 'name="from_season" value="2027/28"' in page
+    assert "combo-input" in client.get("/static/app.js").text
+    assert "select-search" not in client.get("/static/app.css").text
