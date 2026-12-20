@@ -33,6 +33,7 @@ from careertracker.services.transfers import (
 from careertracker.services.trophies import cabinet, trophies_by_player
 from careertracker.web.charts import ovr_chart, value_chart
 from careertracker.web.deps import Conn, Logos, Photos, form_data
+from careertracker.web.profile import career_filter
 from careertracker.web.templating import redirect, render, templates
 
 router = APIRouter()
@@ -47,7 +48,7 @@ def _filters(request: Request) -> svc.PlayerFilters:
     q = request.query_params
     return svc.PlayerFilters(
         search=q.get("search", ""),
-        career_id=_int_param(request, "career"),
+        career_id=career_filter(request),
         nationality_id=_int_param(request, "country"),
         origin_club_id=_int_param(request, "origin"),
         favorites=q.get("fav") == "1",

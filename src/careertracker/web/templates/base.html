@@ -28,6 +28,19 @@
       <a href="{{ href }}"{% if active == key %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
+    {% set switcher = profile_switcher() %}
+    {% if switcher %}
+    <form class="profile-switch" method="post" action="/profile">
+      <input type="hidden" name="next" value="{{ switcher.next }}">
+      <label class="profile-label">Profil
+        <select name="career" data-autosubmit aria-label="Profil kariery">
+          {% for value, label in switcher.options %}<option value="{{ value }}"{% if value == switcher.current %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="{{ switcher.all }}"{% if switcher.current == switcher.all %} selected{% endif %}>★ Wszystkie kariery</option>
+        </select>
+      </label>
+      <noscript><button class="btn btn-ghost small" type="submit">Zmień</button></noscript>
+    </form>
+    {% endif %}
     <span class="version">v{{ version }}</span>
   </header>
   <main class="container">

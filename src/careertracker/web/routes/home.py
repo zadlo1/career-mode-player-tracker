@@ -10,10 +10,12 @@ from careertracker.db import repository as repo
 from careertracker.domain import competitions as comp
 from careertracker.domain.leagues import value_at
 from careertracker.domain.seasons import next_season, season_key
-from careertracker.services import squad
+from careertracker.services import overview, squad
 from careertracker.services.catalog import TRANSFER_KINDS, career_label
 from careertracker.services.potential import build_model
+from careertracker.services.trophies import cabinet as trophy_cabinet
 from careertracker.web.deps import Conn, Logos
+from careertracker.web.profile import is_all_careers, profile_career_id
 from careertracker.web.templating import render
 
 router = APIRouter()
@@ -104,9 +106,30 @@ def home(request: Request, conn: Conn, logos_: Logos):
     careers = cat.list_careers(conn)
     if not careers:
         return render(request, "home.html", {"steps": _onboarding(conn)})
-    raw = request.query_params.get("career", "")
-    career = next((c for c in careers if str(c["id"]) == raw), careers[0])
-    context = _dashboard(conn, career, logos_) | {
-        "careers": [(c["id"], career_label(c)) for c in careers],
+    raw = request.query_params.get("career")
+    if raw is None and is_all_careers(request):
+        return render(request, "overview.html", _overview(conn, careers, logos_))
+    wanted = raw or str(profile_career_id(request) or "")
+    career = next((c for c in careers if str(c["id"]) == wanted), careers[0])
+    return render(request, "home.html", _dashboard(conn, career, logos_))
+
+
+def _overview(conn: sqlite3.Connection, careers: list[dict], logos_) -> dict:
+    """Profil "Wszystkie kariery": porównanie karier i wspólna gablota."""
+    summaries = overview.summarize_careers(
+        careers,
+        cat.list_results(conn),
+        cat.all_career_clubs(conn),
+        repo.list_players(conn),
+        repo.all_seasons(conn),
+    )
+    all_trophies = [t for s in summaries for t in s.trophies]
+    return {
+        "summaries": summaries,
+        "leaders": overview.leaders(summaries),
+        "trophy_types": overview.TROPHY_TYPES,
+        "cabinet": trophy_cabinet(all_trophies),
+        "trophy_total": len(all_trophies),
+        "career_label": career_label,
+        "logo_url": logos_.url,
     }
-    return render(request, "home.html", context)

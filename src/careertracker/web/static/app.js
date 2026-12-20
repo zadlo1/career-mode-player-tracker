@@ -292,6 +292,13 @@
     }
   }
 
+  // lista z data-autosubmit (przełącznik profilu) wysyła formularz od razu
+  document.addEventListener("change", (event) => {
+    if (event.target.matches && event.target.matches("select[data-autosubmit]")) {
+      event.target.form.submit();
+    }
+  });
+
   document.addEventListener("change", (event) => {
     const career = event.target.closest && event.target.closest("form[data-career-clubs] select[name=career_id]");
     if (!career) return;

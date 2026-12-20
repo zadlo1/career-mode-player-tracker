@@ -886,3 +886,50 @@ def test_transfers_appear_in_seasons_table_with_dashes(client, setup):
     )
     assert row.count("–") == 10
     assert ">20<" in page  # suma meczów bez wierszy transferów
+
+
+def test_profile_switching_and_all_careers(client, setup):
+    # druga kariera z własnym zawodnikiem
+    response = client.post(
+        "/careers",
+        data={
+            "manager_name": "Druga",
+            "game": "27",
+            "club_id": setup["wisla"],
+            "from_season": "2026/27",
+        },
+        follow_redirects=False,
+    )
+    second = response.headers["location"].rsplit("/", 1)[1]
+    client.post(
+        "/players",
+        data={"name": "Gracz Drugiej", "position": "CM", "career_id": second},
+    )
+
+    page = client.get("/").text
+    assert 'class="profile-switch"' in page and "★ Wszystkie kariery" in page
+
+    # profil drugiej kariery: pulpit i lista zawodników tylko z niej
+    response = client.post(
+        "/profile",
+        data={"career": second, "next": "/players?career=1"},
+        follow_redirects=False,
+    )
+    assert response.headers["location"] == "/players"  # bez starego filtra
+    assert "Druga" in client.get("/").text
+    listing = client.get("/players").text
+    assert "Gracz Drugiej" in listing and "Jan Kowalski" not in listing
+    # parametr w adresie ma pierwszeństwo, pusty = wszystkie
+    assert "Jan Kowalski" in client.get("/players?career=").text
+    assert f'value="{second}" selected' in client.get("/season-update").text
+
+    # profil „Wszystkie kariery”: porównanie na stronie startowej
+    client.post("/profile", data={"career": "all", "next": "/"})
+    overview_page = client.get("/").text
+    assert "Wszystkie kariery" in overview_page and "Porównanie" in overview_page
+    assert "Jan Trener" in overview_page and "Druga" in overview_page
+    both = client.get("/players").text
+    assert "Gracz Drugiej" in both and "Jan Kowalski" in both
+    # nieprawidłowy wybór wraca do istniejącej kariery
+    client.post("/profile", data={"career": "999", "next": "https://zly.example"})
+    assert "Porównanie" not in client.get("/").text

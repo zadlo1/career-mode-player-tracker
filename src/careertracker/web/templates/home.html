@@ -31,12 +31,7 @@
     <h1>{{ career.manager_name }}{% if career.name %} <span class="muted">· {{ career.name }}</span>{% endif %}</h1>
     <p class="muted">{% if career.manager_country %}{{ flag(career.manager_country_code) }}{{ career.manager_country }} · {% endif %}FC {{ career.game }}{% if current_season %} · sezon {{ current_season }}{% endif %}</p>
   </div>
-  {% if careers | length > 1 %}
-  <form method="get" class="inline-form">
-    <label>Kariera{{ select("career", careers, career.id) }}</label>
-    <button class="btn btn-ghost" type="submit">Pokaż</button>
-  </form>
-  {% endif %}
+
 </div>
 
 <section class="card dash-head">

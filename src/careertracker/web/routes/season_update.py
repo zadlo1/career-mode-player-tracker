@@ -13,6 +13,7 @@ from careertracker.services import competition_stats as cstats
 from careertracker.services import season_update as svc
 from careertracker.services.catalog import career_label
 from careertracker.web.deps import Conn, form_data
+from careertracker.web.profile import profile_career_id
 from careertracker.web.templating import redirect, render
 
 router = APIRouter(prefix="/season-update")
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/season-update")
 
 def _base(request: Request, conn, mode: str) -> dict:
     careers = cat.list_careers(conn)
-    raw = request.query_params.get("career", "")
+    raw = request.query_params.get("career") or str(profile_career_id(request) or "")
     chosen = next((c for c in careers if str(c["id"]) == raw), None)
     career = chosen or (careers[0] if careers else None)
     return {
