@@ -44,7 +44,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
 
 <section class="card">
   <h2>Sezony</h2>
-  {% if not seasons %}
+  {% if not rows %}
   <p class="muted">Ten zawodnik nie ma jeszcze żadnych sezonów.</p>
   {% else %}
   <div class="table-wrap">
@@ -56,7 +56,16 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
       <th class="num">{{ "CS %" if is_goalkeeper else "Gole / mecz" }}</th><th class="num">Asysty / mecz</th><th></th>
     </tr></thead>
     <tbody>
-    {% for s in seasons %}
+    {% for s in rows %}
+      {% if s.row_kind == "away" %}
+      <tr class="away-row" title="Statystyki poza Twoim klubem nie są zapisywane">
+        <td class="name">{{ s.season }}</td>
+        <td>{% if s.to_club %}{{ club(s.to_club_id, s.to_club, logo_url) }}{% else %}<span class="muted">nieznany klub</span>{% endif %}
+          <div class="sub">{{ transfer_kinds[s.kind] | lower }}{% if s.from_club %} z {{ s.from_club }}{% endif %}{% if s.fee_eur %} · {{ s.fee_eur | money }}{% endif %}</div></td>
+        {% for _ in range(10) %}<td class="num muted">–</td>{% endfor %}
+        <td><a class="small" href="#transfers">transfer</a></td>
+      </tr>
+      {% else %}
       <tr{% if edit_season and s.id == edit_season.id %} class="selected"{% endif %}>
         <td class="name">{{ s.season }}{% for t in s.trophies %}<div class="sub" title="{{ t.competition_name }}">🏆 {{ t.competition_name }}</div>{% endfor %}</td>
         <td>{% if s.club %}{{ club(s.club.id, s.club.name, logo_url) }}{% if s.league %}<div class="sub">{{ s.league.name }}</div>{% endif %}{% else %}<span class="muted">-</span>{% endif %}</td>
@@ -76,6 +85,7 @@ Szacowany potencjał {{ e.pot }}. Wzór z gry: {{ e.prior_pot }}.
       <tr class="breakdown-row"><td></td><td colspan="12">
         {% for st in s.stats %}<span class="result-chip">{{ st.competition_name }}: {{ st.matches }} M · {{ st.goals }} {{ "CS" if is_goalkeeper else "G" }} · {{ st.assists }} A</span>{% endfor %}
       </td></tr>
+      {% endif %}
       {% endif %}
     {% endfor %}
     </tbody>

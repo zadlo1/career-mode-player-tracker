@@ -11,6 +11,7 @@ import sqlite3
 from careertracker.db import catalog as cat
 from careertracker.db import repository as repo
 from careertracker.domain.leagues import value_at
+from careertracker.domain.seasons import season_key
 
 MOVES = ("transfer", "free")
 
@@ -61,3 +62,33 @@ def apply_transfer(
         repo.set_player_status(conn, player["id"], None, None, None)
         return "zawodnik wrócił do kadry"
     return None
+
+
+def away_rows(transfers: list[dict], career_club_at_season) -> list[dict]:
+    """Transfery, po których zawodnik gra poza klubem kariery (do tabeli sezonów).
+
+    Wypożyczenie, sprzedaż, wolny transfer i przejścia między innymi klubami.
+    Przyjście do klubu kariery i powrót z wypożyczenia pomijamy: ten czas widać
+    w zwykłych sezonach. ``career_club_at_season(sezon)`` zwraca klub kariery.
+    """
+    rows = []
+    for t in transfers:
+        if t["kind"] == "loan_return":
+            continue
+        if t["to_club_id"] is not None and t["to_club_id"] == career_club_at_season(
+            t["season"]
+        ):
+            continue
+        rows.append(t | {"row_kind": "away"})
+    return rows
+
+
+def season_timeline(seasons: list[dict], away: list[dict]) -> list[dict]:
+    """Sezony w klubie kariery i wiersze transferów razem, od najstarszego.
+
+    W tym samym sezonie najpierw sezon w klubie kariery, potem transfer
+    (np. sprzedaż po sezonie).
+    """
+    rows = [s | {"row_kind": "season"} for s in seasons] + away
+    order = {"season": 0, "away": 1}
+    return sorted(rows, key=lambda r: (season_key(r["season"]), order[r["row_kind"]]))

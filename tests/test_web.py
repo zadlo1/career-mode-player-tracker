@@ -874,3 +874,28 @@ def test_add_club_without_league_with_prefilled_season(client, setup):
         },
     )
     assert bad.status_code == 422 and "Sezon wpisz" in bad.text
+
+
+def test_transfers_appear_in_seasons_table_with_dashes(client, setup):
+    url = setup["player_url"]
+    client.post(
+        f"{url}/seasons", data=season_form("2026/27", 18, 62, matches=20, goals=4)
+    )
+    client.post(
+        f"{url}/transfers",
+        data={
+            "season": "2027/28",
+            "kind": "loan",
+            "from_club_id": setup["lech"],
+            "to_club_id": setup["wisla"],
+        },
+    )
+    page = client.get(url).text
+    row = re.search(r'<tr class="away-row".*?</tr>', page, re.S).group(0)
+    assert (
+        "2027/28" in row
+        and "Wisła Kraków" in row
+        and "wypożyczenie z Lech Poznań" in row
+    )
+    assert row.count("–") == 10
+    assert ">20<" in page  # suma meczów bez wierszy transferów
